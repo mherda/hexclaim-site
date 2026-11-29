@@ -40,7 +40,7 @@
 <body>
 <main>
 <h1>Hexclaim privacy policy</h1>
-<p class="updated">Last updated 26 November 2026</p>
+<p class="updated">Last updated 29 November 2026</p>
 
 <div class="summary">
 <ul>
@@ -68,18 +68,18 @@
 <p>The Android app uses your location while it's open, and during a walk you start, with a notification showing for as long as the walk lasts. Hexes are only claimed on a walk. Your claimed hexes, walks, places you've found, progress and badges are stored on your phone. Android backs them up to your own Google account, so they come back on a new phone or after a reinstall. Google encrypts the backup, and we have no access to it. You can turn backup off in your phone's settings.</p>
 <ul>
   <li><strong>Physical activity:</strong> used on your phone to count your steps during a walk and to tell walking apart from cycling or driving. It isn't sent anywhere.</li>
-  <li><strong>Notifications:</strong> used for the walk in progress and for "Still walking?" reminders. They're created on your phone.</li>
+  <li><strong>Notifications:</strong> used for the walk in progress, for "Still walking?" reminders and, if you're in a friend group, to tell you when a friend has walked. They're created on your phone.</li>
   <li><strong>Google services:</strong> your position comes from Google Play services, and the map is drawn by Google Maps, which receives requests for the part of the map on screen. Google handles these under its own privacy policy.</li>
 </ul>
-<p>You can sign in with Google on Android now. Friend groups come to the Android app in a later version.</p>
+<p>On Android you sign in with Google, and you can join the same friend groups as iPhone users.</p>
 
 <h2>Friend groups</h2>
-<p>Friend groups and the account they need are optional. Groups are on iPhone only for now; you can sign in on both. If you sign in or use groups, we store the following with our database provider, Supabase, in the European Union (Ireland):</p>
+<p>Friend groups and the account they need are optional, on iPhone and Android. If you sign in or use groups, we store the following with our database provider, Supabase, in the European Union (Ireland):</p>
 <ul>
   <li><strong>An account id.</strong> On iPhone you sign in with Apple. We don't ask Apple for your name or email address, so we don't receive them. On Android you sign in with Google, and Google gives us your email address, name and profile picture link. We keep them with your account and use them only to find your account if you ask us to delete it by email. We don't show them to other members.</li>
   <li><strong>The names you type:</strong> your display name in a group, group names and co-op goals.</li>
   <li><strong>Your hexes for each week:</strong> the IDs of the map hexes (each about 50 metres across) that you claimed that week. Hexes inside your privacy zones are never sent. We don't store times, routes, walks or your current location.</li>
-  <li><strong>A push token</strong>, while you're in a group: it lets Apple's push notification service wake Hexclaim when a friend has walked, so it can fetch the update and tell you. The push itself carries no names or hexes. The token is deleted when you leave your last group, sign out or delete your account.</li>
+  <li><strong>A push token</strong>, while you're in a group (on Android, only while notifications are allowed for Hexclaim): it lets Hexclaim be woken when a friend has walked, so it can fetch the update and tell you. On iPhone this goes through Apple's push notification service, and on Android through Google's Firebase Cloud Messaging. The push itself carries only the group's id, never names or hexes. The token is deleted when you leave your last group, sign out or delete your account.</li>
 </ul>
 <p>The other members of a group can see your display name and your hexes in that group. We use this data only to run friend groups, which is the service you ask for when you join one.</p>
 
