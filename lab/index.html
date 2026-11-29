@@ -24,7 +24,7 @@
   }
   #map { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; display: block; }
   main { position: relative; z-index: 1; }
-  #fog { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2; pointer-events: none; }
+  #fog { position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; z-index: 2; pointer-events: none; }
 
   section {
     min-height: 92vh; min-height: 92svh; display: flex; align-items: center;
@@ -42,7 +42,7 @@
   .side section { justify-content: flex-start; padding-left: max(20vw, 10rem); }
 
   section.hero { justify-content: center !important; text-align: center; min-height: 100vh; min-height: 100svh; padding: 0 7vw; }
-  .hero .block { max-width: 40rem; padding-bottom: 18vh; }
+  .hero .block { max-width: 40rem; padding-bottom: 8vh; }
   section.cta { justify-content: center !important; text-align: center; min-height: 100vh; min-height: 100svh; }
   .cta .block { max-width: 34rem; }
 
@@ -58,9 +58,8 @@
   a { color: var(--blue); }
 
   .hint {
-    position: absolute; left: 50%; bottom: 6vh; transform: translateX(-50%);
-    font-size: 0.85rem; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase;
-    transition: opacity 0.6s; z-index: 3; text-align: center;
+    margin-top: 2.2rem; font-size: 0.8rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase;
+    transition: opacity 0.6s;
   }
   .hint span { display: block; font-size: 1.3rem; animation: bob 1.6s ease-in-out infinite; }
   @keyframes bob { 50% { transform: translateY(6px); } }
@@ -124,6 +123,7 @@
       <p class="eyebrow">Hexclaim</p>
       <h1>Your city is under fog.</h1>
       <p>Walk to clear it, one hex at a time.</p>
+      <div class="hint" id="hint">Scroll to start walking<span>↓</span></div>
     </div>
   </section>
 
@@ -186,7 +186,6 @@
   </section>
 </main>
 
-<div class="hint" id="hint">Scroll to start walking<span>↓</span></div>
 <div class="hud" aria-live="off"><div><b id="hexes">0</b>hexes</div><div><b id="km">0.0</b>km walked</div></div>
 <nav class="lab" id="lab"></nav>
 
@@ -496,9 +495,15 @@
   // ---------- drawing ----------
   const canvas = document.getElementById('fog'), ctx = canvas.getContext('2d');
   let dpr = 1, fogPat, fogPat2;
+  // The canvas covers the largest viewport (100lvh), so mobile toolbars sliding
+  // in and out don't resize it; reallocate only when its size really changes.
+  let cw = 0, ch = 0;
   function sizeCanvas() {
-    dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
+    const w = canvas.clientWidth, h = Math.max(canvas.clientHeight, innerHeight);
+    const d = Math.min(devicePixelRatio || 1, 2);
+    if (w === cw && h === ch && d === dpr) return;
+    cw = w; ch = h; dpr = d;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   }
   const easeOut = t => 1 - Math.pow(1 - t, 3);
 
@@ -528,11 +533,11 @@
       for (let i = before + 1; i <= Math.floor(walkIdx); i++) takeStep(i, now);
     }
 
-    const W = innerWidth, H = innerHeight, vy = SY();
+    const W = cw, H = ch, vy = SY();
     // Don't make readers wait for the walker: once a section's text is well into
     // the viewport, reveal it from its spot on the path.
     for (const s of sections)
-      if (!s.done && s.step >= 0 && s.rect.top < vy + H * 0.6) {
+      if (!s.done && s.step >= 0 && s.rect.top < vy + innerHeight * 0.6) {
         const st = steps[s.step];
         revealSection(s, st.cx, st.cy, now);
       }
@@ -648,7 +653,6 @@
   if (params.has('y')) {
     fakeY = Math.min(+params.get('y'), docH - innerHeight);
     for (const el of [document.querySelector('main'), document.getElementById('map')]) el.style.transform = `translateY(${-fakeY}px)`;
-    document.getElementById('hint').style.display = 'none';
   }
   requestAnimationFrame(frame);
 })();
