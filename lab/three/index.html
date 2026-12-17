@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexclaim: clear the fog</title>
+<meta name="description" content="A fog-of-war game for real life. Walk to clear it, one hex at a time.">
+<style>
+  :root {
+    --fog: #c9cdd1; --ink: #15171c; --muted: #4a505c; --gold: #b07800;
+    --panel: rgba(250, 249, 246, 0.78); --line: rgba(0, 0, 0, 0.08);
+  }
+  html, body { margin: 0; background: var(--fog); color: var(--ink); }
+  body {
+    font: 18px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* The 3D scene sits behind the copy. 100lvh so the mobile URL bar never resizes it. */
+  #scene { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100lvh; display: block; z-index: 0; }
+
+  main { position: relative; z-index: 1; }
+  section {
+    min-height: 100vh; min-height: 100svh; display: flex; align-items: center;
+    padding: 12vh 7vw; box-sizing: border-box;
+  }
+  section:nth-of-type(even) { justify-content: flex-end; }
+  .panel {
+    max-width: 26rem; padding: 1.6rem 1.8rem; border-radius: 22px;
+    background: var(--panel); border: 1px solid var(--line);
+    backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow: 0 20px 50px rgba(20, 25, 35, 0.12);
+    opacity: 0; transform: translateY(26px) scale(0.98);
+    transition: opacity 0.9s ease, transform 0.9s cubic-bezier(.2,.7,.2,1);
+  }
+  .seen .panel { opacity: 1; transform: none; }
+
+  section.hero { justify-content: center; text-align: center; align-items: flex-start; padding-top: 16vh; }
+  .hero .panel { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; max-width: 44rem; }
+  section.cta { justify-content: center; text-align: center; min-height: 130vh; align-items: flex-end; padding-bottom: 14vh; }
+
+  .eyebrow { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); margin: 0 0 0.7rem; }
+  h1, h2 { font-family: ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: -0.02em; line-height: 1.05; margin: 0 0 0.9rem; }
+  h1 { font-size: clamp(2.8rem, 7.5vw, 5.8rem); }
+  h2 { font-size: clamp(1.8rem, 3.6vw, 2.8rem); }
+  p { margin: 0 0 0.8rem; color: var(--muted); }
+  .hero p { font-size: 1.3rem; }
+  p:last-child { margin-bottom: 0; }
+  a { color: #0a6fd6; }
+  .hint { margin-top: 2.5rem; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .hint span { display: block; font-size: 1.3rem; animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(6px); } }
+
+  .hud {
+    position: fixed; right: 16px; bottom: 16px; z-index: 2;
+    padding: 0.55rem 0.9rem; border-radius: 14px; font-size: 0.78rem; color: var(--muted);
+    background: var(--panel); border: 1px solid var(--line);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transition: opacity 0.6s ease;
+  }
+  .hud b { display: block; font-size: 1.3rem; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .hud[hidden] { display: block; opacity: 0; }
+
+  @media (max-width: 720px) {
+    body { font-size: 17px; }
+    section, section:nth-of-type(even) { justify-content: center; padding: 10vh 1.1rem; }
+    section:not(.hero):not(.cta) { align-items: flex-end; }
+    .panel { padding: 1.3rem 1.4rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .panel { transition: none; transform: none; }
+    .hint span { animation: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<main>
+  <section class="hero">
+    <div class="panel">
+      <p class="eyebrow">Hexclaim</p>
+      <h1>Your city is under fog.</h1>
+      <p>Walk to clear it, one hex at a time.</p>
+      <div class="hint">Scroll to start walking<span>↓</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Claim</p>
+      <h2>Every 50 metres is a hex.</h2>
+      <p>The world is split into small hexagons. Walk through one and it's yours: the fog lifts, your phone pings, and the street lights up gold.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Where to?</p>
+      <h2>It can suggest where to go next.</h2>
+      <p>A daily quest, a compass target or a suggested walk, whenever you want one. Or ignore them all and wander.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Every day</p>
+      <h2>The long way round counts.</h2>
+      <p>A different street on the way to work or the shops clears new fog too. Ordinary walks stop being ordinary.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Finds</p>
+      <h2>A story in every tile.</h2>
+      <p>Pubs, statues, parks and old churches come from OpenStreetMap and Wikipedia. Collect them, earn badges and watch your neighbourhood creep towards 100&nbsp;%.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Together</p>
+      <h2>Clear the fog with friends.</h2>
+      <p>Start a friend group, set a shared goal and see whose walk lit up the map this week. iPhone and Android play in the same groups.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Private</p>
+      <h2>Your walks stay yours.</h2>
+      <p>Routes and claimed hexes live on your phone and in your own iCloud or Google backup. No ads, no tracking. <a href="/privacy">Privacy policy</a></p>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="panel">
+      <h2>Go and see what's out there.</h2>
+      <p>Hexclaim is in testing for iPhone and Android.</p>
+      <p><a href="/privacy">Privacy</a> · <a href="/delete-account">Delete account</a></p>
+    </div>
+  </section>
+</main>
+
+<div class="hud" id="hud" hidden aria-hidden="true"><b id="count">0</b>hexes claimed</div>
+
+<!-- Copy reveals work even if WebGL or the module never loads. -->
+<script>
+  const io = new IntersectionObserver(entries => {
+    for (const e of entries) if (e.isIntersecting) e.target.classList.add('seen');
+  }, { threshold: 0.3 });
+  document.querySelectorAll('section').forEach(s => io.observe(s));
+  document.querySelector('.hero').classList.add('seen');
+</script>
+
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('scene');
+const hud = document.getElementById('hud');
+const countEl = document.getElementById('count');
+const params = new URLSearchParams(location.search);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || params.has('still');
+const mobile = matchMedia('(max-width: 720px)').matches;
+
+// ---------- small helpers ----------
+const mulberry32 = a => () => {
+  a |= 0; a = a + 0x6D2B79F5 | 0;
+  let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const hash2 = (i, j) => {
+  let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0;
+  h = Math.imul(h ^ h >>> 13, 1274126177);
+  return ((h ^ h >>> 16) >>> 0) / 4294967296;
+};
+const noise = (x, y) => { // value noise, 0..1
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash2(i, j), b = hash2(i + 1, j), c = hash2(i, j + 1), d = hash2(i + 1, j + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+};
+
+// ---------- renderer ----------
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch {
+  canvas.remove(); // no WebGL: the copy still works over the fog colour
+  throw new Error('WebGL unavailable');
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+renderer.shadowMap.enabled = !mobile;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const FOG = new THREE.Color('#c3c8ce');
+const scene = new THREE.Scene();
+scene.background = FOG;
+scene.fog = new THREE.Fog(FOG, 24, 80);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 300);
+
+scene.add(new THREE.HemisphereLight(0xf2f5ff, 0x9c9586, 1.5));
+const sun = new THREE.DirectionalLight(0xffe9c8, 2.1);
+sun.position.set(-22, 34, 14);
+sun.castShadow = !mobile;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 100 });
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+// ---------- the hex world (pointy-top axial, size 1) ----------
+const SQ3 = Math.sqrt(3);
+const R = mobile ? 21 : 26;
+const rnd = mulberry32(11);
+const hexes = [];
+const byKey = new Map();
+for (let q = -R; q <= R; q++) {
+  for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) {
+    const x = SQ3 * (q + r / 2), z = 1.5 * r;
+    const river = Math.abs(z - (3.5 * Math.sin(x * 0.17) + 7)) < 1.3;
+    const n = noise(x * 0.13 + 3, z * 0.13 - 2);
+    const type = river ? 'water' : n > 0.66 ? 'park' : 'city';
+    const h = { q, r, x, z, type, reveal: Infinity, claim: Infinity, a: 0, glow: 0, claimed: false, bob: rnd() * 6.28 };
+    hexes.push(h);
+    byKey.set(q + ',' + r, h);
+  }
+}
+
+const BASE = { city: new THREE.Color('#f1e8d6'), park: new THREE.Color('#9fd68e'), water: new THREE.Color('#6fb6ea') };
+const GREEN = new THREE.Color('#46c06c');
+const GOLD = new THREE.Color('#f4b42a');
+
+// ground tiles
+const groundGeo = new THREE.CylinderGeometry(0.975, 0.975, 0.3, 6);
+const ground = new THREE.InstancedMesh(groundGeo, new THREE.MeshStandardMaterial({ roughness: 0.95 }), hexes.length);
+ground.receiveShadow = true;
+const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+const col = new THREE.Color();
+hexes.forEach((h, i) => {
+  m4.makeTranslation(h.x, h.type === 'water' ? -0.25 : -0.15, h.z);
+  ground.setMatrixAt(i, m4);
+  ground.setColorAt(i, BASE[h.type]);
+});
+scene.add(ground);
+
+// buildings and trees, placed once; the fog hides them until it lifts
+const boxes = [], trees = [];
+for (const h of hexes) {
+  if (h.type === 'city') {
+    const centre = Math.max(0.2, 1 - Math.hypot(h.x, h.z) / 40);
+    const n = 2 + Math.floor(rnd() * 3);
+    for (let k = 0; k < n; k++) {
+      const ang = rnd() * Math.PI * 2, rad = rnd() * 0.42;
+      const w = 0.22 + rnd() * 0.22, d = 0.22 + rnd() * 0.22;
+      const ht = 0.16 + rnd() * rnd() * 1.15 * centre + 0.12 * centre;
+      boxes.push([h.x + Math.cos(ang) * rad, ht, h.z + Math.sin(ang) * rad, w, d, rnd() * 0.6]);
+    }
+  } else if (h.type === 'park') {
+    const n = 1 + Math.floor(rnd() * 3);
+    for (let k = 0; k < n; k++) {
+      const ang = rnd() * Math.PI * 2, rad = 0.15 + rnd() * 0.45;
+      trees.push([h.x + Math.cos(ang) * rad, h.z + Math.sin(ang) * rad, 0.14 + rnd() * 0.14]);
+    }
+  }
+}
+const boxMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.85 }), boxes.length);
+boxMesh.castShadow = boxMesh.receiveShadow = true;
+const wall = [new THREE.Color('#f6f3ec'), new THREE.Color('#e9dfcf'), new THREE.Color('#dcd6cc'), new THREE.Color('#efd9c4')];
+boxes.forEach(([x, ht, z, w, d, rot], i) => {
+  q4.setFromAxisAngle(v3.set(0, 1, 0), rot);
+  m4.compose(v3.set(x, ht / 2, z), q4, s3.set(w, ht, d));
+  boxMesh.setMatrixAt(i, m4);
+  boxMesh.setColorAt(i, wall[i % wall.length]);
+});
+scene.add(boxMesh);
+
+const treeMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: '#5aa860', roughness: 0.9, flatShading: true }), trees.length);
+treeMesh.castShadow = true;
+trees.forEach(([x, z, s], i) => {
+  m4.compose(v3.set(x, s * 1.3, z), q4.identity(), s3.set(s, s * 1.25, s));
+  treeMesh.setMatrixAt(i, m4);
+});
+scene.add(treeMesh);
+
+// fog caps: one soft prism over every hex
+const CAP_Y = 1.75;
+const capMesh = new THREE.InstancedMesh(
+  new THREE.CylinderGeometry(0.97, 0.99, 0.7, 6),
+  new THREE.MeshStandardMaterial({ color: '#c9ced5', roughness: 1, flatShading: true }),
+  hexes.length);
+capMesh.castShadow = !mobile;
+capMesh.receiveShadow = true;
+capMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(capMesh);
+
+// ---------- the walk ----------
+const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+const walkRnd = mulberry32(5);
+const route = [byKey.get('0,0')];
+const visited = new Set(['0,0']);
+let heading = 0;
+const STEPS = mobile ? 42 : 56;
+const LIMIT = mobile ? 11 : 14;
+for (let s = 0; s < STEPS; s++) {
+  const cur = route[route.length - 1];
+  const options = [];
+  for (const turn of [0, 1, -1, 2, -2]) {
+    const dir = (heading + turn + 6) % 6;
+    const n = byKey.get((cur.q + DIRS[dir][0]) + ',' + (cur.r + DIRS[dir][1]));
+    if (!n || visited.has(n.q + ',' + n.r)) continue;
+    const ring = (Math.abs(n.q) + Math.abs(n.r) + Math.abs(n.q + n.r)) / 2;
+    if (ring > LIMIT) continue;
+    const w = (turn === 0 ? 3 : Math.abs(turn) === 1 ? 1.6 : 0.4) * (n.type === 'water' ? 0.25 : 1);
+    options.push([dir, n, w]);
+  }
+  if (!options.length) break;
+  let pick = walkRnd() * options.reduce((t, o) => t + o[2], 0);
+  const [dir, next] = options.find(o => (pick -= o[2]) <= 0) || options[0];
+  heading = dir;
+  visited.add(next.q + ',' + next.r);
+  route.push(next);
+}
+
+// a soft curve through the hex centres, with a little sideways wander
+const curve = new THREE.CatmullRomCurve3(route.map((h, i) =>
+  new THREE.Vector3(h.x + (i ? (walkRnd() - 0.5) * 0.5 : 0), 0, h.z + (i ? (walkRnd() - 0.5) * 0.5 : 0))), false, 'centripetal');
+const LEN = curve.getLength();
+const SAMPLES = Math.ceil(LEN / 0.1);
+const pts = curve.getSpacedPoints(SAMPLES);
+
+// for every hex: how far along the walk the fog lifts, and when it is claimed
+for (const h of hexes) {
+  for (let i = 0; i < pts.length; i++) {
+    const d = Math.hypot(pts[i].x - h.x, pts[i].z - h.z);
+    const at = i / SAMPLES * LEN;
+    if (d < 2.1 && at < h.reveal) h.reveal = at;
+    if (d < 0.92 && at < h.claim) { h.claim = at; break; }
+  }
+  h.reveal = Math.min(h.reveal, h.claim);
+}
+const claimTotal = hexes.filter(h => h.claim < Infinity).length;
+
+// footsteps, alternating left and right along the curve
+const STEP = 0.3;
+const stepCount = Math.floor(LEN / STEP);
+const steps = new THREE.InstancedMesh(
+  new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: '#3b4a63', transparent: true, opacity: 0.55, depthWrite: false }),
+  stepCount);
+const stepAt = [];
+for (let i = 0; i < stepCount; i++) {
+  const u = (i + 0.5) * STEP / LEN;
+  const p = curve.getPointAt(u), t = curve.getTangentAt(u);
+  const side = i % 2 ? 1 : -1;
+  q4.setFromAxisAngle(v3.set(0, 1, 0), Math.atan2(t.x, t.z));
+  m4.compose(new THREE.Vector3(p.x - t.z * side * 0.1, 0.012, p.z + t.x * side * 0.1), q4, s3.set(0.055, 1, 0.1));
+  steps.setMatrixAt(i, m4);
+  stepAt.push((i + 0.5) * STEP);
+}
+steps.count = 0;
+scene.add(steps);
+
+// the walker: the app's blue dot with a pulsing ring
+const walker = new THREE.Group();
+const dot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16), new THREE.MeshStandardMaterial({ color: '#2f7cf6', emissive: '#1d4fb0', emissiveIntensity: 0.6, roughness: 0.4 }));
+dot.position.y = 0.22;
+dot.castShadow = true;
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2f7cf6', transparent: true, opacity: 0.5, depthWrite: false }));
+ring.position.y = 0.02;
+walker.add(dot, ring);
+scene.add(walker);
+
+// finds: a few gold gems on hexes the walk passes
+const finds = hexes.filter(h => h.claim < Infinity && h.type !== 'water' && h.claim > 3)
+  .filter((h, i, all) => i % Math.max(1, Math.floor(all.length / 7)) === 3).slice(0, 7);
+const gemMat = new THREE.MeshStandardMaterial({ color: '#f4b42a', emissive: '#8a5a00', emissiveIntensity: 0.5, metalness: 0.3, roughness: 0.3, flatShading: true });
+for (const h of finds) {
+  h.gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), gemMat);
+  h.gem.position.set(h.x + 0.35, 1.1, h.z - 0.2);
+  h.gem.scale.setScalar(0);
+  h.gem.castShadow = true;
+  scene.add(h.gem);
+}
+
+// drifting clouds the camera starts above, gone once you are down at street level
+const cloudTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,255,255,0.9)'); grd.addColorStop(0.5, 'rgba(255,255,255,0.35)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+const clouds = [];
+for (let i = 0; i < (mobile ? 18 : 30); i++) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: '#f4f5f6', transparent: true, depthWrite: false, fog: false }));
+  s.position.set((rnd() - 0.5) * 60, 6 + rnd() * 18, (rnd() - 0.5) * 50);
+  s.scale.setScalar(10 + rnd() * 14);
+  s.userData = { o: 0.5 + rnd() * 0.4, v: 0.2 + rnd() * 0.4 };
+  scene.add(s);
+  clouds.push(s);
+}
+
+// the trail's middle, for the closing shot
+const centroid = new THREE.Vector3();
+route.forEach(h => centroid.add(v3.set(h.x, 0, h.z)));
+centroid.divideScalar(route.length);
+
+// ---------- scroll → walk ----------
+const progress = () => {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  return max > 0 ? clamp(scrollY / max, 0, 1) : 0;
+};
+const WALK_FROM = 0.07, WALK_TO = 0.86;
+let walked = 0;                       // smoothed distance along the curve
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+const want = new THREE.Vector3(), wantLook = new THREE.Vector3(), tmp = new THREE.Vector3();
+let first = true, lastClaimed = -1;
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width === Math.round(w * renderer.getPixelRatio()) && canvas.height === Math.round(h * renderer.getPixelRatio())) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+function frame(now, dt) {
+  resize();
+  const p = progress();
+  const target = smooth(WALK_FROM, WALK_TO, p) * LEN;
+  walked = reduce || first ? target : walked + (target - walked) * (1 - Math.exp(-dt * 5));
+  const u = clamp(walked / LEN, 0, 1);
+  const here = curve.getPointAt(u);
+  const ahead = curve.getTangentAt(u);
+
+  // walker and footsteps
+  walker.position.set(here.x, 0, here.z);
+  ring.scale.setScalar(1 + 0.35 * Math.sin(now * 0.004));
+  ring.material.opacity = 0.45 - 0.2 * Math.sin(now * 0.004);
+  let n = 0;
+  while (n < stepAt.length && stepAt[n] <= walked) n++;
+  steps.count = n;
+  walker.visible = p > WALK_FROM * 0.6;
+
+  // fog caps and claimed tiles
+  let claimed = 0, tint = false;
+  hexes.forEach((h, i) => {
+    const open = walked > 0.05 && h.reveal <= walked;
+    const was = h.claimed;
+    h.claimed = walked > 0.05 && h.claim <= walked;
+    if (h.claimed) claimed++;
+    if (h.claimed && !was && !first && !reduce) h.glow = 1;
+    if (!h.claimed && was) h.glow = 0;
+    h.a = reduce || first ? +open : h.a + ((+open) - h.a) * (1 - Math.exp(-dt * 4.5));
+    const a = h.a;
+    const bob = reduce ? 0 : Math.sin(now * 0.0007 + h.bob) * 0.06;
+    if (a > 0.995) {
+      m4.makeScale(0, 0, 0);
+    } else {
+      m4.compose(v3.set(h.x, CAP_Y + bob + a * a * 3.2, h.z), q4.setFromAxisAngle(tmp.set(0, 1, 0), a * 0.8), s3.set(1 - a * 0.55, 1 - a * 0.9, 1 - a * 0.55));
+    }
+    capMesh.setMatrixAt(i, m4);
+
+    if (h.glow > 0 || h.claimed !== was || first) {
+      h.glow = Math.max(0, h.glow - dt / 1.6);
+      col.copy(BASE[h.type]);
+      if (h.claimed) col.lerp(GREEN, h.type === 'water' ? 0.15 : 0.5);
+      if (h.glow > 0) col.lerp(GOLD, h.glow * 0.85);
+      ground.setColorAt(i, col);
+      tint = true;
+    }
+    if (h.gem) {
+      const g = h.a;
+      h.gem.scale.setScalar(g * (1 + 0.15 * Math.sin(now * 0.005)));
+      h.gem.rotation.y = now * 0.0015;
+      h.gem.position.y = 1.0 + Math.sin(now * 0.002 + h.bob) * 0.1;
+    }
+  });
+  capMesh.instanceMatrix.needsUpdate = true;
+  if (tint) ground.instanceColor.needsUpdate = true;
+  if (claimed !== lastClaimed) {
+    countEl.textContent = claimed + ' / ' + claimTotal;
+    lastClaimed = claimed;
+  }
+  hud.hidden = p < WALK_FROM * 0.6;
+
+  // clouds thin out as you come down
+  const cloudFade = 1 - smooth(0.0, 0.14, p);
+  for (const c of clouds) {
+    c.material.opacity = c.userData.o * cloudFade;
+    c.visible = cloudFade > 0.01;
+    if (!reduce) {
+      c.position.x += c.userData.v * dt;
+      if (c.position.x > 32) c.position.x -= 64;
+    }
+  }
+
+  // camera: high above the fog → over the walker's shoulder → pulled back over the whole trail
+  const portrait = camera.aspect < 0.9 ? 1.55 : 1;
+  const drift = reduce ? 0 : Math.sin(now * 0.00012) * 4;
+  const wHero = 1 - smooth(0.02, 0.15, p), wEnd = smooth(0.87, 0.99, p);
+  const back = tmp.copy(ahead).setY(0).normalize();
+  want.set(here.x - back.x * 8 + 3, 12.5, here.z - back.z * 8 + 8).sub(here).multiplyScalar(portrait).add(here);
+  wantLook.set(here.x + back.x * 2, 0, here.z + back.z * 2);
+  want.lerp(portrait > 1 ? v3.set(drift, 58, 26) : v3.set(drift, 44, 36), wHero);
+  wantLook.lerp(tmp.set(0, 0, 2), wHero);
+  want.lerp(portrait > 1 ? v3.set(centroid.x, 52, centroid.z + 22) : v3.set(centroid.x, 34, centroid.z + 30), wEnd);
+  wantLook.lerp(tmp.copy(centroid).add(v3.set(0, 0, portrait > 1 ? 9 : 7)), wEnd);
+  const k = reduce || first ? 1 : 1 - Math.exp(-dt * 2.2);
+  camPos.lerp(want, k);
+  camLook.lerp(wantLook, k);
+  camera.position.copy(camPos);
+  camera.lookAt(camLook);
+  const dist = camPos.distanceTo(camLook);  // fog follows the camera so far shots stay clear
+  scene.fog.near = dist * 0.75;
+  scene.fog.far = dist * 2.1;
+  sun.target.position.copy(camLook);
+  sun.position.copy(camLook).add(tmp.set(-22, 34, 14));
+  sun.target.updateMatrixWorld();
+
+  renderer.render(scene, camera);
+  first = false;
+}
+
+let last = performance.now();
+const loop = now => {
+  frame(now, Math.min((now - last) / 1000, 1 / 20));
+  last = now;
+  requestAnimationFrame(loop);
+};
+if (reduce) {
+  // one frame per scroll; nothing animates on its own
+  const draw = () => frame(0, 0);
+  addEventListener('scroll', () => requestAnimationFrame(draw), { passive: true });
+  addEventListener('resize', () => requestAnimationFrame(draw));
+  draw();
+} else {
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

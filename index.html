@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexclaim: your city is under fog</title>
+<meta name="description" content="A fog-of-war game for real life. Walk to clear it, one hex at a time.">
+<style>
+  :root {
+    --fog: #d9d3cc; --ink: #15171c; --muted: #4a505c; --gold: #b07800;
+    --panel: rgba(250, 249, 246, 0.86); --line: rgba(0, 0, 0, 0.08);
+  }
+  html, body { margin: 0; background: var(--fog); color: var(--ink); }
+  body {
+    font: 18px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* The 3D scene sits behind the copy. 100lvh so the mobile URL bar never resizes it. */
+  #scene { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100lvh; display: block; z-index: 0; }
+
+  .vignette { position: fixed; inset: 0; height: 100lvh; pointer-events: none; z-index: 0;
+    background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(20, 24, 34, 0.28) 100%); }
+  .labels { position: fixed; inset: 0; height: 100lvh; pointer-events: none; z-index: 0; overflow: hidden; }
+  .label {
+    position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em;
+    padding: 0.22rem 0.55rem 0.22rem 0.45rem; border-radius: 999px; color: #2a2417;
+    background: rgba(255, 250, 235, 0.92); border: 1px solid rgba(176, 120, 0, 0.35);
+    box-shadow: 0 4px 14px rgba(20, 25, 35, 0.18); opacity: 0; transition: opacity 0.6s ease; will-change: transform;
+  }
+  .label::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.35rem; border-radius: 50%; background: #f4b42a; box-shadow: 0 0 0 2px rgba(244, 180, 42, 0.3); }
+  .label::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 14px; background: rgba(60, 50, 30, 0.5); }
+  .label.on { opacity: 1; }
+  .credit { position: fixed; left: 10px; bottom: 8px; z-index: 2; font-size: 0.65rem; color: rgba(40, 44, 54, 0.75); }
+  .credit a { color: inherit; }
+  main { position: relative; z-index: 1; }
+  section {
+    min-height: 100vh; min-height: 100svh; display: flex; align-items: center;
+    padding: 12vh 7vw; box-sizing: border-box;
+  }
+  section:nth-of-type(even) { justify-content: flex-end; }
+  .panel {
+    max-width: 26rem; padding: 1.6rem 1.8rem; border-radius: 22px;
+    background: var(--panel); border: 1px solid var(--line);
+    backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow: 0 20px 50px rgba(20, 25, 35, 0.12);
+    opacity: 0; transform: translateY(26px) scale(0.98);
+    transition: opacity 0.9s ease, transform 0.9s cubic-bezier(.2,.7,.2,1);
+  }
+  .seen .panel { opacity: 1; transform: none; }
+
+  section.hero { justify-content: center; text-align: center; align-items: flex-start; padding-top: 16vh; }
+  .hero .panel { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; max-width: 44rem; }
+  section.cta { justify-content: center; text-align: center; min-height: 130vh; align-items: flex-end; padding-bottom: 14vh; }
+
+  .eyebrow { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); margin: 0 0 0.7rem; }
+  h1, h2 { font-family: ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: -0.02em; line-height: 1.05; margin: 0 0 0.9rem; }
+  h1 { font-size: clamp(2.8rem, 7.5vw, 5.8rem); }
+  h2 { font-size: clamp(1.8rem, 3.6vw, 2.8rem); }
+  p { margin: 0 0 0.8rem; color: var(--muted); }
+  .hero p { font-size: 1.3rem; }
+  p:last-child { margin-bottom: 0; }
+  a { color: #0a6fd6; }
+  .hint { margin-top: 2.5rem; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .hint span { display: block; font-size: 1.3rem; animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(6px); } }
+
+  .hud {
+    position: fixed; right: 16px; top: 16px; z-index: 2;
+    padding: 0.55rem 0.9rem; border-radius: 14px; font-size: 0.78rem; color: var(--muted);
+    background: var(--panel); border: 1px solid var(--line);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transition: opacity 0.6s ease;
+  }
+  .hud b { display: block; font-size: 1.3rem; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .hud[hidden] { display: block; opacity: 0; }
+
+  @media (max-width: 720px) {
+    body { font-size: 17px; }
+    section, section:nth-of-type(even) { justify-content: center; padding: 10vh 1.1rem; }
+    section:not(.hero):not(.cta) { align-items: flex-end; }
+    .panel { padding: 1.3rem 1.4rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .panel { transition: none; transform: none; }
+    .hint span { animation: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="labels" id="labels" aria-hidden="true"></div>
+
+<main>
+  <section class="hero">
+    <div class="panel">
+      <p class="eyebrow">Hexclaim</p>
+      <h1><span id="cityName">Your city</span> is under fog.</h1>
+      <p>Walk to clear it, one hex at a time.</p>
+      <div class="hint">Scroll to start walking<span>↓</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Claim</p>
+      <h2>Every 50 metres is a hex.</h2>
+      <p>The world is split into small hexagons. Walk through one and it's yours: the fog lifts, your phone pings, and the street lights up gold.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Where to?</p>
+      <h2>It can suggest where to go next.</h2>
+      <p>A daily quest, a compass target or a suggested walk, whenever you want one. Or ignore them all and wander.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Every day</p>
+      <h2>The long way round counts.</h2>
+      <p>A different street on the way to work or the shops clears new fog too. Ordinary walks stop being ordinary.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Finds</p>
+      <h2>A story in every tile.</h2>
+      <p>Pubs, statues, parks and old churches come from OpenStreetMap and Wikipedia. Collect them, earn badges and watch your neighbourhood creep towards 100&nbsp;%.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Together</p>
+      <h2>Clear the fog with friends.</h2>
+      <p>Start a friend group, set a shared goal and see whose walk lit up the map this week. iPhone and Android play in the same groups.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Private</p>
+      <h2>Your walks stay yours.</h2>
+      <p>Routes and claimed hexes live on your phone and in your own iCloud or Google backup. No ads, no tracking. <a href="/privacy">Privacy policy</a></p>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="panel">
+      <h2>Go and see what's out there.</h2>
+      <p>Hexclaim is in testing for iPhone and Android.</p>
+      <p><a href="/privacy">Privacy</a> · <a href="/delete-account">Delete account</a></p>
+    </div>
+  </section>
+</main>
+
+<div class="credit">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div>
+<div class="hud" id="hud" hidden aria-hidden="true"><b id="count">0</b><span id="km">hexes claimed</span></div>
+
+<!-- Copy reveals work even if WebGL or the module never loads. -->
+<script>
+  const io = new IntersectionObserver(entries => {
+    for (const e of entries) if (e.isIntersecting) e.target.classList.add('seen');
+  }, { threshold: 0.3 });
+  document.querySelectorAll('section').forEach(s => io.observe(s));
+  document.querySelector('.hero').classList.add('seen');
+</script>
+
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('scene');
+const hud = document.getElementById('hud');
+const countEl = document.getElementById('count');
+const kmEl = document.getElementById('km');
+const labelsEl = document.getElementById('labels');
+const params = new URLSearchParams(location.search);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || params.has('still');
+const mobile = matchMedia('(max-width: 720px)').matches;
+
+// ---------- helpers ----------
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const hash2 = (i, j) => {
+  let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0;
+  h = Math.imul(h ^ h >>> 13, 1274126177);
+  return ((h ^ h >>> 16) >>> 0) / 4294967296;
+};
+const noise = (x, y, period = 0) => {
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const w = n => period ? ((n % period) + period) % period : n;
+  const a = hash2(w(i), w(j)), b = hash2(w(i + 1), w(j)), c = hash2(w(i), w(j + 1)), d = hash2(w(i + 1), w(j + 1));
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+};
+const C = hex => new THREE.Color(hex);
+
+// ---------- renderer ----------
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch {
+  canvas.remove(); // no WebGL: the copy still works over the fog colour
+  throw new Error('WebGL unavailable');
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const scene = new THREE.Scene();
+const horizon = C('#e8cfb4');
+scene.background = horizon;
+scene.fog = new THREE.Fog(horizon, 60, 300);
+const camera = new THREE.PerspectiveCamera(30, 1, 1.5, 900);
+
+{ // sky light for reflections and soft ambient
+  const c = document.createElement('canvas'); c.width = 64; c.height = 32;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 32);
+  grd.addColorStop(0, '#8fb0d6'); grd.addColorStop(0.42, '#cfd9e6'); grd.addColorStop(0.5, '#f3dcc0');
+  grd.addColorStop(0.56, '#8a8378'); grd.addColorStop(1, '#5d5850');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 32);
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromEquirectangular(tex).texture;
+  pm.dispose(); tex.dispose();
+}
+const hemi = new THREE.HemisphereLight(0xbfd2ff, 0x6b6257, 0.6);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffb877, 3);
+sun.castShadow = true;
+sun.shadow.mapSize.setScalar(mobile ? 2048 : 4096);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.03;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 420;
+scene.add(sun, sun.target);
+
+// ---------- hex state lives in a small texture: R fog lifted, G claimed, B gold flash ----------
+const SQ3 = Math.sqrt(3);
+const R = 62, N = 2 * R + 1;
+const maskData = new Uint8Array(N * N * 4);
+const maskTex = new THREE.DataTexture(maskData, N, N, THREE.RGBAFormat);
+maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter;
+maskTex.needsUpdate = true;
+const shared = { uMask: { value: maskTex }, uR: { value: R }, uN: { value: N }, uLit: { value: 0.14 } };
+
+const HEX_GLSL = /* glsl */`
+  varying vec3 vWorldH;
+  uniform sampler2D uMask; uniform float uR; uniform float uN; uniform float uLit;
+  vec4 hexInfo(vec2 p, out float e) {
+    vec2 a = vec2(p.x * 0.57735027 - p.y / 3.0, p.y * 0.66666667);
+    float x = a.x, z = a.y, y = -x - z;
+    float rx = floor(x + 0.5), ry = floor(y + 0.5), rz = floor(z + 0.5);
+    float dx = abs(rx - x), dy = abs(ry - y), dz = abs(rz - z);
+    if (dx > dy && dx > dz) rx = -ry - rz; else if (dy > dz) ry = -rx - rz; else rz = -rx - ry;
+    vec2 c = vec2(1.7320508 * (rx + rz * 0.5), 1.5 * rz);
+    vec2 l = abs(p - c);
+    e = max(l.x, l.x * 0.5 + l.y * 0.8660254) / 0.8660254;
+    return texture2D(uMask, (vec2(rx, rz) + uR + 0.5) / uN);
+  }`;
+const TINT_FRAG = /* glsl */`
+  float hexE; vec4 hexM = hexInfo(vWorldH.xz, hexE);
+  float hexAA = fwidth(hexE) * 1.5;
+  float hexLine = smoothstep(0.945 - hexAA, 0.985, hexE);
+  float hexH = 1.0 - 0.65 * smoothstep(0.05, 0.6, vWorldH.y);
+  vec3 hexC = mix(vec3(0.20, 0.78, 0.40), vec3(1.0, 0.68, 0.10), hexM.b);
+  hexC = mix(vec3(1.0), hexC, hexM.g);
+  float hexA = clamp((hexM.g * (0.12 + 0.55 * hexM.b) + hexLine * (hexM.g * 0.8 + (1.0 - hexM.g) * hexM.r * 0.07)) * hexH, 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, hexC, hexA);
+  vec3 hexEmit = hexC * (hexM.b * 0.55 + hexLine * hexM.g * 0.25) * hexH;`;
+// walls carry (distance along the footprint, height, wall height, seed + 2·glass): windows are drawn from that
+const WALL_FRAG = /* glsl */`
+  if (vWall.z > 0.0) {
+    float glass = step(1.5, vWall.w), seed = fract(vWall.w);
+    float cu = vWall.x / mix(0.105, 0.07, glass), cv = vWall.y / 0.111;
+    vec2 cell = floor(vec2(cu, cv)), f = fract(vec2(cu, cv));
+    float aa = clamp(max(fwidth(cu), fwidth(cv)), 0.0001, 1.0);
+    float fade = 1.0 - smoothstep(0.2, 0.55, aa);
+    float x0 = mix(0.27, 0.06, glass), y0 = mix(0.30, 0.08, glass), y1 = mix(0.80, 0.94, glass);
+    float wx = smoothstep(x0 - aa, x0 + aa, f.x) * (1.0 - smoothstep(1.0 - x0 - aa, 1.0 - x0 + aa, f.x));
+    float wy = smoothstep(y0 - aa, y0 + aa, f.y) * (1.0 - smoothstep(y1 - aa, y1 + aa, f.y));
+    float top = step(cell.y + 1.0, vWall.z / 0.111 + 0.3);
+    winMask = mix((1.0 - 2.0 * x0) * (y1 - y0), wx * wy, fade) * top;
+    float rnd = fract(sin(dot(cell + seed * 91.7, vec2(12.9898, 78.233))) * 43758.5453);
+    winLit = step(rnd, uLit) * winMask;
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.07, 0.10, 0.14), vec3(0.13, 0.20, 0.26), glass), winMask);
+  }`;
+function patch(mat, walls = false) {
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, shared);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorldH;\n' + (walls ? 'attribute vec4 aWall; varying vec4 vWall;\n' : ''))
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec4 wpH = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          wpH = instanceMatrix * wpH;
+        #endif
+        vWorldH = (modelMatrix * wpH).xyz;` + (walls ? '\nvWall = aWall;' : ''));
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + HEX_GLSL + (walls ? '\nvarying vec4 vWall;\n' : ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat winMask = 0.0; float winLit = 0.0;\n' + (walls ? WALL_FRAG : '') + TINT_FRAG)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.1, winMask);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += hexEmit + vec3(1.0, 0.72, 0.40) * winLit * 0.9;');
+  };
+  mat.customProgramCacheKey = () => walls ? 'hexwall' : 'hexflat';
+  return mat;
+}
+
+// ---------- the city: real footprints, heights and roof shapes from OpenStreetMap ----------
+// Which city: ?city=… wins, then where the visitor is (the host answers /where.json from their IP),
+// then their time zone, then London.
+const CITY_IDS = ['london', 'berlin', 'krakow', 'laspalmas', 'agaete'];
+const BY_ZONE = { 'Europe/Berlin': 'berlin', 'Europe/Warsaw': 'krakow', 'Atlantic/Canary': 'laspalmas', 'Europe/Madrid': 'laspalmas', 'Europe/London': 'london' };
+async function pickCity() {
+  const asked = params.get('city');
+  if (CITY_IDS.includes(asked)) return asked;
+  try {
+    const res = await fetch('/where.json', { cache: 'no-store' });
+    if (res.ok) { const here = (await res.json()).city; if (CITY_IDS.includes(here)) return here; }
+  } catch { /* no geo answer (local preview): fall through */ }
+  return BY_ZONE[Intl.DateTimeFormat().resolvedOptions().timeZone] || 'london';
+}
+let city;
+try {
+  const id = await pickCity();
+  let res = await fetch(`/cities/${id}.json`);
+  if (!res.ok && id !== 'london') res = await fetch('/cities/london.json');
+  city = await res.json();
+} catch {
+  canvas.remove();
+  throw new Error('city data unavailable');
+}
+document.getElementById('cityName').textContent = city.name;
+document.title = `Hexclaim: ${city.name} is under fog`;
+const ZOOM = city.scale || 1; // camera distance and marker size relative to London
+const U = 1 / 28.87;            // metres → scene units; a 50 m hex has a radius of one unit
+const K = U / city.q;
+const dec = a => {
+  const o = new Array(a.length / 2); let x = 0, z = 0;
+  for (let i = 0; i < a.length; i += 2) { x += a[i]; z += a[i + 1]; o[i / 2] = new THREE.Vector2(x * K, z * K); }
+  return o;
+};
+const signedArea = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j].x * r[i].y - r[i].x * r[j].y; return a / 2; };
+
+// a growable merged mesh: everything of one kind becomes a single draw call
+class Mesher {
+  constructor(n = 1 << 16) { this.pos = new Float32Array(n * 3); this.nrm = new Int8Array(n * 3); this.col = new Uint8Array(n * 3); this.wall = new Float32Array(n * 4); this.idx = new Uint32Array(n * 3); this.nv = 0; this.ni = 0; }
+  vert(x, y, z, nx, ny, nz, c, u = 0, v = 0, wh = -1, w = 0) {
+    if ((this.nv + 1) * 3 > this.pos.length) for (const k of ['pos', 'nrm', 'col', 'wall']) { const b = new this[k].constructor(this[k].length * 2); b.set(this[k]); this[k] = b; }
+    const i = this.nv * 3, j = this.nv * 4;
+    this.pos[i] = x; this.pos[i + 1] = y; this.pos[i + 2] = z;
+    this.nrm[i] = nx * 127; this.nrm[i + 1] = ny * 127; this.nrm[i + 2] = nz * 127;
+    this.col[i] = c.r * 255; this.col[i + 1] = c.g * 255; this.col[i + 2] = c.b * 255;
+    this.wall[j] = u; this.wall[j + 1] = v; this.wall[j + 2] = wh; this.wall[j + 3] = w;
+    return this.nv++;
+  }
+  tri(a, b, c) {
+    if (this.ni + 3 > this.idx.length) { const n = new Uint32Array(this.idx.length * 2); n.set(this.idx); this.idx = n; }
+    this.idx[this.ni++] = a; this.idx[this.ni++] = b; this.idx[this.ni++] = c;
+  }
+  // a triangle with its own flat normal, turned to face upwards
+  face(ax, ay, az, bx, by, bz, cx, cy, cz, c) {
+    let nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay), ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az), nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const up = ny >= 0, s = up ? 1 : -1;
+    const i = this.vert(ax, ay, az, nx * s, ny * s, nz * s, c), j = this.vert(bx, by, bz, nx * s, ny * s, nz * s, c), k = this.vert(cx, cy, cz, nx * s, ny * s, nz * s, c);
+    if (up) this.tri(i, j, k); else this.tri(i, k, j);
+  }
+  // flat polygon (with holes) at height y
+  flat(rings, y, c) {
+    const base = this.nv;
+    for (const r of rings) for (const p of r) this.vert(p.x, y, p.y, 0, 1, 0, c);
+    const all = rings.flat();
+    for (const [a, b, d] of THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1))) {
+      const up = (all[b].y - all[a].y) * (all[d].x - all[a].x) - (all[b].x - all[a].x) * (all[d].y - all[a].y) >= 0;
+      if (up) this.tri(base + a, base + b, base + d); else this.tri(base + a, base + d, base + b);
+    }
+  }
+  walls(rings, y0, y1, c, windows, w) {
+    rings.forEach((r, ri) => {
+      const flip = (signedArea(r) > 0) !== (ri > 0);
+      let u = 0;
+      for (let i = 0; i < r.length; i++) {
+        const p = r[i], q = r[(i + 1) % r.length], dx = q.x - p.x, dz = q.y - p.y, len = Math.hypot(dx, dz);
+        if (len < 1e-4) continue;
+        const nx = (flip ? dz : -dz) / len, nz = (flip ? -dx : dx) / len, wh = windows ? y1 - y0 : -1;
+        const a = this.vert(p.x, y0, p.y, nx, 0, nz, c, u, 0, wh, w), b = this.vert(q.x, y0, q.y, nx, 0, nz, c, u + len, 0, wh, w);
+        const d = this.vert(q.x, y1, q.y, nx, 0, nz, c, u + len, y1 - y0, wh, w), e = this.vert(p.x, y1, p.y, nx, 0, nz, c, u, y1 - y0, wh, w);
+        if (flip) { this.tri(a, d, b); this.tri(a, e, d); } else { this.tri(a, b, d); this.tri(a, d, e); }
+        u += len;
+      }
+    });
+  }
+  mesh(material, shadows = true) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, this.nv * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.nrm.slice(0, this.nv * 3), 3, true));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col.slice(0, this.nv * 3), 3, true));
+    g.setAttribute('aWall', new THREE.BufferAttribute(this.wall.slice(0, this.nv * 4), 4));
+    g.setIndex(new THREE.BufferAttribute(this.idx.slice(0, this.ni), 1));
+    const m = new THREE.Mesh(g, material);
+    m.castShadow = shadows; m.receiveShadow = true; m.frustumCulled = false;
+    scene.add(m);
+    return m;
+  }
+}
+
+const WALLS = ['#d8d2c4', '#cfc8b8', '#c9c1ae', '#b89c6e', '#a88f66', '#9a5b44', '#8d5340', '#a9a7a2', '#bdb9b0', '#8a857c'].map(C);
+const GLASS = ['#7f95a6', '#6f8496', '#8ea3b0', '#5f7688'].map(C);
+const FLATROOF = ['#73767c', '#827d76', '#666970', '#8d8982'].map(C);
+const LEAD = C('#8a9690'), SLATE = C('#565a61'), STONE = C('#b3ada1'), DECK = C('#8f8a80');
+const tmpCol = new THREE.Color();
+const styleCol = s => { // OSM colour tags are CSS names or hex; anything else falls back
+  if (!s || !/^(#[0-9a-f]{3,6}|[a-z]+)$/i.test(s)) return null;
+  const c = new THREE.Color(0xff00ff); const warn = console.warn; console.warn = () => {};
+  try { c.setStyle(s); } finally { console.warn = warn; }
+  if (c.getHex() === 0xff00ff) return null;
+  const hsl = c.getHSL({}); // tagged colours are often pure 'red' or 'blue': calm them down
+  return c.setHSL(hsl.h, Math.min(hsl.s, 0.45), clamp(hsl.l, 0.25, 0.8));
+};
+
+const bm = new Mesher(1 << 19);
+city.buildings.forEach((b, bi) => {
+  const rings = b.r.map(dec);
+  const outer = rings[0];
+  if (outer.length < 3) return;
+  const rnd = hash2(bi, 7), rnd2 = hash2(bi, 13);
+  const hM = b.h || lerp(city.heights[0], city.heights[1], rnd); // unknown height: typical for this city
+  const area = Math.abs(signedArea(outer)), radius = Math.sqrt(area / Math.PI);
+  const shaped = b.s === 'pyramidal' || b.s === 'cone' || b.s === 'dome' || b.s === 'onion' || b.s === 'round' && radius < 0.6;
+  let top = hM * U + rnd2 * 0.008; const y0 = (b.m || 0) * U;
+  let rh = 0;
+  if (shaped) rh = b.rh != null ? b.rh * U : Math.min(top - y0, radius * (b.s === 'pyramidal' || b.s === 'cone' ? 1.2 : 1));
+  else if (b.rh) top -= b.rh * U * 0.5;                  // gabled and similar: a flat roof at half the roof height
+  const y1 = Math.max(y0, top - rh);
+  const glass = b.g || hM > 75;
+  const wallCol = styleCol(b.c) || (glass ? GLASS[bi % GLASS.length] : WALLS[Math.floor(rnd * WALLS.length)]);
+  const roofCol = styleCol(b.rc) || (shaped ? (b.s === 'dome' || b.s === 'onion' ? LEAD : SLATE) : glass ? tmpCol.copy(wallCol).multiplyScalar(0.7).clone() : FLATROOF[Math.floor(rnd2 * FLATROOF.length)]);
+  if (y1 - y0 > 0.005) bm.walls(rings, y0, y1, wallCol, y1 - y0 > 0.09, rnd2 * 0.99 + (glass ? 2 : 0));
+  if (!shaped || rh < 0.01) { bm.flat(rings, y1, roofCol); return; }
+  let cx = 0, cz = 0; for (const p of outer) { cx += p.x; cz += p.y; } cx /= outer.length; cz /= outer.length;
+  if (b.s === 'pyramidal' || b.s === 'cone') {
+    for (let i = 0; i < outer.length; i++) { const p = outer[i], q = outer[(i + 1) % outer.length]; bm.face(p.x, y1, p.y, q.x, y1, q.y, cx, y1 + rh, cz, roofCol); }
+  } else {
+    const S = 4;
+    for (let k = 0; k < S; k++) {
+      const s0 = Math.cos(k / S * Math.PI / 2), s1 = Math.cos((k + 1) / S * Math.PI / 2);
+      const h0 = y1 + rh * Math.sin(k / S * Math.PI / 2), h1 = y1 + rh * Math.sin((k + 1) / S * Math.PI / 2);
+      for (let i = 0; i < outer.length; i++) {
+        const p = outer[i], q = outer[(i + 1) % outer.length];
+        const ax = cx + (p.x - cx) * s0, az = cz + (p.y - cz) * s0, bx = cx + (q.x - cx) * s0, bz = cz + (q.y - cz) * s0;
+        const ex = cx + (q.x - cx) * s1, ez = cz + (q.y - cz) * s1, fx = cx + (p.x - cx) * s1, fz = cz + (p.y - cz) * s1;
+        bm.face(ax, h0, az, bx, h0, bz, ex, h1, ez, roofCol);
+        if (k < S - 1) bm.face(ax, h0, az, ex, h1, ez, fx, h1, fz, roofCol);
+      }
+    }
+  }
+});
+// bridge decks stand on the water like low, windowless buildings
+const DECK_Y = 0.15;
+for (const d of city.decks) { const r = [dec(d)]; if (r[0].length < 3) continue; bm.walls(r, 0, DECK_Y - 0.01, STONE, false, 0); bm.flat(r, DECK_Y - 0.01, DECK); }
+bm.mesh(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }), true));
+
+// water, green and roads are flat layers just above the ground
+const waterRings = city.water.map(dec);
+const wm = new Mesher();
+for (const r of waterRings) if (r.length >= 3) wm.flat([r], 0.01, C('#35535f'));
+wm.mesh(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.55 })), false);
+const overWater = (x, z) => {
+  for (const r of waterRings) {
+    let c = false;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i].y > z) !== (r[j].y > z) && x < (r[j].x - r[i].x) * (z - r[i].y) / (r[j].y - r[i].y) + r[i].x) c = !c;
+    if (c) return true;
+  }
+  return false;
+};
+
+const gm = new Mesher();
+const GREENS = ['#6c9750', '#779f58', '#628c4a'].map(C);
+const treeSpots = [];
+city.green.forEach((g, gi) => {
+  const r = dec(g); if (r.length < 3) return;
+  gm.flat([r], 0.02, GREENS[gi % 3]);
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const p of r) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.y); z1 = Math.max(z1, p.y); }
+  const want = Math.min(60, Math.abs(signedArea(r)) * 3.2);
+  for (let k = 0, tries = 0; k < want && tries < want * 6; tries++) {
+    const x = lerp(x0, x1, hash2(gi * 131 + tries, 3)), z = lerp(z0, z1, hash2(gi * 131 + tries, 5));
+    let c = false;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i].y > z) !== (r[j].y > z) && x < (r[j].x - r[i].x) * (z - r[i].y) / (r[j].y - r[i].y) + r[i].x) c = !c;
+    if (c) { treeSpots.push([x, z, 0.13 + hash2(gi + tries, 9) * 0.1]); k++; }
+  }
+});
+for (const r of (city.sand || []).map(dec)) if (r.length >= 3) gm.flat([r], 0.018, C('#d9c79a'));
+for (const r of (city.land || []).map(dec)) if (r.length >= 3) gm.flat([r], 0.014, C('#a39e94'));
+gm.mesh(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })), false);
+
+const rm = new Mesher(1 << 17);
+const ASPHALT = C('#4b4e53'), RAIL = C('#5d564c');
+for (const road of city.roads) {
+  const p = dec(road.p), half = road.w * U / 2, y = (road.b ? DECK_Y : 0.03) + (road.k ? 0.004 : 0), c = road.k ? RAIL : ASPHALT;
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i], b = p[i + 1], dx = b.x - a.x, dz = b.y - a.y, len = Math.hypot(dx, dz);
+    if (len < 1e-4) continue;
+    const ux = dx / len, uz = dz / len, ox = -uz * half, oz = ux * half, ex = ux * half * 0.6, ez = uz * half * 0.6; // slight overlap closes the joints
+    const v0 = rm.vert(a.x - ex + ox, y, a.y - ez + oz, 0, 1, 0, c), v1 = rm.vert(b.x + ex + ox, y, b.y + ez + oz, 0, 1, 0, c);
+    const v2 = rm.vert(b.x + ex - ox, y, b.y + ez - oz, 0, 1, 0, c), v3 = rm.vert(a.x - ex - ox, y, a.y - ez - oz, 0, 1, 0, c);
+    rm.tri(v0, v1, v2); rm.tri(v0, v2, v3);
+  }
+}
+rm.mesh(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })), false);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), patch(new THREE.MeshStandardMaterial({ color: '#a39e94', roughness: 0.95 })));
+ground.receiveShadow = true;
+scene.add(ground);
+
+// park trees
+const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+{
+  const geo = new THREE.IcosahedronGeometry(1, 1), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const k = 0.82 + 0.3 * hash2(Math.round(p.getX(i) * 50), Math.round(p.getY(i) * 50 + p.getZ(i) * 31));
+    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.9, p.getZ(i) * k);
+  }
+  geo.computeVertexNormals();
+  const spots = treeSpots.slice(0, mobile ? 1500 : 4000);
+  const LEAF = ['#4f7f3f', '#5d8c46', '#446e3a', '#6b8f3e', '#3f6a3a'].map(C);
+  const trees = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), spots.length);
+  spots.forEach(([x, z, s], i) => {
+    q4.setFromAxisAngle(UP, i * 2.4);
+    m4.compose(v3.set(x, s * 1.1, z), q4, s3.set(s, s * 1.2, s));
+    trees.setMatrixAt(i, m4); trees.setColorAt(i, LEAF[i % LEAF.length]);
+  });
+  trees.castShadow = trees.receiveShadow = true; trees.frustumCulled = false;
+  scene.add(trees);
+}
+
+// the London Eye is not a building, so it is modelled here: 120 m wheel, hub 75 m up, facing the river
+if (city.eye) {
+  const eye = new THREE.Group();
+  eye.position.set(city.eye[0] * U, 0, city.eye[1] * U);
+  eye.rotation.y = 1.22;
+  const white = new THREE.MeshStandardMaterial({ color: '#e9ecef', roughness: 0.5, metalness: 0.2 });
+  const rad = 60 * U, hubY = 75 * U;
+  const wheel = new THREE.Group(); wheel.position.y = hubY;
+  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(rad, 0.035, 6, 72), white));
+  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(rad * 0.93, 0.02, 5, 72), white));
+  const spokeGeo = new THREE.CylinderGeometry(0.008, 0.008, rad * 2, 4);
+  for (let i = 0; i < 16; i++) { const s = new THREE.Mesh(spokeGeo, white); s.rotation.z = i / 16 * Math.PI; wheel.add(s); }
+  const podGeo = new THREE.SphereGeometry(0.09, 8, 6), podMat = new THREE.MeshStandardMaterial({ color: '#cfe0ea', roughness: 0.15, metalness: 0.3 });
+  for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, pod = new THREE.Mesh(podGeo, podMat); pod.scale.set(1.5, 1, 1); pod.position.set(Math.cos(a) * (rad + 0.1), Math.sin(a) * (rad + 0.1), 0); pod.rotation.z = a + Math.PI / 2; wheel.add(pod); }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.9, 10).rotateX(Math.PI / 2), white); hub.position.z = -0.3; wheel.add(hub);
+  eye.add(wheel);
+  for (const side of [-1, 1]) { // the A-frame leans in from the land side
+    const foot = new THREE.Vector3(side * 0.7, 0, -1.9), topP = new THREE.Vector3(0, hubY, -0.65);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, foot.distanceTo(topP), 6), white);
+    leg.position.copy(foot).add(topP).multiplyScalar(0.5);
+    leg.quaternion.setFromUnitVectors(UP, topP.clone().sub(foot).normalize());
+    eye.add(leg);
+  }
+  eye.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  scene.add(eye);
+  scene.userData.wheel = wheel;
+}
+
+// ---------- the walk: a real walking route from Parliament Square to Tower Bridge ----------
+const raw = dec(city.route);
+const dense = [];
+for (let i = 0; i < raw.length - 1; i++) {
+  const a = raw[i], b = raw[i + 1], n = Math.max(1, Math.ceil(a.distanceTo(b) / 0.3));
+  for (let k = 0; k < n; k++) dense.push(new THREE.Vector3(lerp(a.x, b.x, k / n), 0, lerp(a.y, b.y, k / n)));
+}
+dense.push(new THREE.Vector3(raw.at(-1).x, 0, raw.at(-1).y));
+const wet = dense.map(p => overWater(p.x, p.z) ? 1 : 0);
+dense.forEach((p, i) => { let s = 0, n = 0; for (let k = -4; k <= 4; k++) if (wet[i + k] !== undefined) { s += wet[i + k]; n++; } p.y = lerp(0.04, DECK_Y + 0.012, s / n); });
+const curve = new THREE.CatmullRomCurve3(dense, false, 'catmullrom', 0.3);
+curve.arcLengthDivisions = dense.length * 4;
+const LEN = curve.getLength();
+const SAMPLES = Math.ceil(LEN / 0.12);
+const pts = curve.getSpacedPoints(SAMPLES);
+
+// for every hex near the route: how far along the walk its fog lifts, and when it is claimed
+const REVEAL = Math.max(3, 4.4 * ZOOM), CLAIM = 0.92;
+const hexMap = new Map();
+pts.forEach((p, i) => {
+  const at = i / SAMPLES * LEN;
+  const fr = p.z / 1.5, fq = p.x / SQ3 - fr / 2, q0 = Math.round(fq), r0 = Math.round(fr);
+  for (let dq = -5; dq <= 5; dq++) for (let dr = -5; dr <= 5; dr++) {
+    const q = q0 + dq, r = r0 + dr;
+    if (Math.abs(q) > R || Math.abs(r) > R) continue;
+    const x = SQ3 * (q + r / 2), z = 1.5 * r, d = Math.hypot(p.x - x, p.z - z);
+    if (d > REVEAL) continue;
+    const key = q * 1000 + r;
+    let h = hexMap.get(key);
+    if (!h) hexMap.set(key, h = { q, r, x, z, reveal: at, claim: Infinity, a: 0, g: 0, glow: 0, claimed: false, at: ((r + R) * N + q + R) * 4 });
+    if (d < CLAIM && h.claim === Infinity) h.claim = at;
+  }
+});
+const hexes = [...hexMap.values()];
+const claimTotal = hexes.filter(h => h.claim < Infinity).length;
+
+// footprints
+const STEP = 0.16 * Math.max(0.7, ZOOM);
+const stepCount = Math.floor(LEN / STEP);
+const steps = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: '#f2f6ff', transparent: true, opacity: 0.85, depthWrite: false }), stepCount);
+for (let i = 0; i < stepCount; i++) {
+  const u = (i + 0.5) * STEP / LEN, p = curve.getPointAt(u), t = curve.getTangentAt(u), side = i % 2 ? 1 : -1;
+  q4.setFromAxisAngle(UP, Math.atan2(t.x, t.z));
+  m4.compose(v3.set(p.x - t.z * side * 0.05 * ZOOM, p.y + 0.008, p.z + t.x * side * 0.05 * ZOOM), q4, s3.set(0.04 * ZOOM, 1, 0.08 * ZOOM));
+  steps.setMatrixAt(i, m4);
+}
+steps.count = 0; steps.frustumCulled = false; steps.renderOrder = 1;
+scene.add(steps);
+
+// the walker: a location beacon on a tall pin, so buildings never hide it
+const walker = new THREE.Group();
+const BLUE = '#2f7cf6', PIN = 3.2 * ZOOM;
+const dot = new THREE.Mesh(new THREE.SphereGeometry(0.3 * ZOOM, 24, 16), new THREE.MeshBasicMaterial({ color: BLUE, toneMapped: false }));
+dot.add(new THREE.Mesh(new THREE.SphereGeometry(0.37 * ZOOM, 24, 16), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.BackSide, toneMapped: false })));
+const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018 * ZOOM, 0.018 * ZOOM, PIN, 6), new THREE.MeshBasicMaterial({ color: '#eef3ff' }));
+stem.position.y = PIN / 2;
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.3 * ZOOM, 0.4 * ZOOM, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.7, depthWrite: false }));
+ring.position.y = 0.015; ring.renderOrder = 2;
+walker.add(dot, stem, ring);
+scene.add(walker);
+
+// finds: named landmarks, labelled as the walk reaches them
+const finds = city.landmarks.map(l => {
+  const el = document.createElement('div');
+  el.className = 'label'; el.textContent = l.name;
+  labelsEl.append(el);
+  const pos = new THREE.Vector3(l.x * U, l.h * U + 0.5 * ZOOM, l.z * U);
+  let best = Infinity, at = 0;
+  pts.forEach((p, i) => { const d = Math.hypot(p.x - pos.x, p.z - pos.z); if (d < best) { best = d; at = i / SAMPLES * LEN; } });
+  return { el, pos, at: Math.max(0.5, at - 7 * ZOOM) };
+});
+
+// ---------- fog: stacked sheets of drifting noise, eaten away where hexes are cleared ----------
+const NOISE = 256;
+const noiseData = new Uint8Array(NOISE * NOISE);
+for (let y = 0; y < NOISE; y++) for (let x = 0; x < NOISE; x++) {
+  let v = 0, amp = 0.5, tot = 0;
+  for (let o = 0, per = 4; o < 5; o++, per *= 2, amp *= 0.5) { v += amp * noise(x / NOISE * per + o * 7, y / NOISE * per + o * 3, per); tot += amp; }
+  noiseData[y * NOISE + x] = clamp(Math.round((v / tot - 0.5) * 1.9 * 255 + 127), 0, 255);
+}
+const noiseTex = new THREE.DataTexture(noiseData, NOISE, NOISE, THREE.RedFormat);
+noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping;
+noiseTex.magFilter = THREE.LinearFilter; noiseTex.minFilter = THREE.LinearMipmapLinearFilter;
+noiseTex.generateMipmaps = true; noiseTex.needsUpdate = true;
+
+const LAYERS = mobile ? 7 : 12, FOG_TOP = city.fogTop * U;
+const fogU = { uTime: { value: 0 }, uNoise: { value: noiseTex }, uLow: { value: C('#9aa3b5') }, uHigh: { value: C('#f6d9b8') }, uHorizon: { value: horizon } };
+const fogGeo = new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2);
+for (let i = 0; i < LAYERS; i++) {
+  const layer = i / (LAYERS - 1);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { ...shared, ...fogU, uLayer: { value: layer }, uAlpha: { value: mobile ? 0.66 : 0.48 } },
+    vertexShader: /* glsl */`varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vW;
+      uniform sampler2D uMask; uniform sampler2D uNoise; uniform float uR; uniform float uN;
+      uniform float uTime; uniform float uLayer; uniform float uAlpha;
+      uniform vec3 uLow; uniform vec3 uHigh; uniform vec3 uHorizon;
+      void main() {
+        vec2 p = vW.xz;
+        float n1 = texture2D(uNoise, p * 0.011 + vec2(uTime * 0.0025, uLayer * 0.37)).r;
+        float n2 = texture2D(uNoise, p * 0.047 + vec2(-uTime * 0.0045, uLayer * 0.61 + uTime * 0.0015)).r;
+        float n = n1 * 0.62 + n2 * 0.38;
+        vec2 w = p + (vec2(n2, n1) - 0.5) * 0.9;
+        vec2 ax = vec2(w.x * 0.57735027 - w.y / 3.0, w.y * 0.66666667);
+        float rv = texture2D(uMask, (ax + uR + 0.5) / uN).r;
+        float edge = 0.30 + (n - 0.5) * 0.35 - uLayer * 0.12;
+        float cleared = smoothstep(edge, edge + 0.32, rv);
+        float billow = mix(1.0, 0.25 + 0.75 * smoothstep(0.28, 0.66, n), uLayer * uLayer);
+        float a = uAlpha * (1.0 - cleared) * billow;
+        float crest = smoothstep(0.25, 0.8, n);
+        vec3 col = mix(uLow, uHigh, clamp(uLayer * 0.75 + crest * 0.45 - 0.1, 0.0, 1.0)) * (0.86 + 0.22 * crest);
+        col = mix(col, uHorizon, smoothstep(160.0, 520.0, distance(cameraPosition, vW)));
+        gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const sheet = new THREE.Mesh(fogGeo, mat);
+  sheet.position.y = 0.15 + layer * (FOG_TOP - 0.15);
+  sheet.renderOrder = 10 + i;
+  sheet.frustumCulled = false;
+  scene.add(sheet);
+}
+
+// the trail's middle and extent, for the closing shot
+const box = new THREE.Box3().setFromPoints(pts);
+const centroid = box.getCenter(new THREE.Vector3()).setY(0);
+const spanX = box.max.x - box.min.x + 8, spanZ = box.max.z - box.min.z + 8; // with a margin for the cleared strip
+
+// ---------- scroll → walk ----------
+const progress = () => {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  return max > 0 ? clamp(scrollY / max, 0, 1) : 0;
+};
+const WALK_FROM = 0.07, WALK_TO = 0.86;
+let walked = 0, time = 0;
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+const want = new THREE.Vector3(), wantLook = new THREE.Vector3(), tmp = new THREE.Vector3();
+const DAWN = { sun: C('#ffb070'), low: C('#98a1b4'), high: C('#f7d7b2'), hor: C('#e9cdb0') };
+const DAY = { sun: C('#fff0dc'), low: C('#c2c8d0'), high: C('#f6f4f0'), hor: C('#dfe2e4') };
+let first = true, lastClaimed = -1, lastKm = '', vw = 1, vh = 1;
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, pr = renderer.getPixelRatio();
+  vw = w; vh = h;
+  if (canvas.width === Math.round(w * pr) && canvas.height === Math.round(h * pr)) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w / h < 0.9 ? 40 : 30;
+  camera.updateProjectionMatrix();
+}
+
+function frame(now, dt) {
+  resize();
+  time += dt;
+  const p = progress();
+  const target = smooth(WALK_FROM, WALK_TO, p) * LEN;
+  walked = reduce || first ? target : walked + (target - walked) * (1 - Math.exp(-dt * 5));
+  const u = clamp(walked / LEN, 0, 1);
+  const here = curve.getPointAt(u);
+  const ahead = curve.getTangentAt(u);
+
+  walker.position.copy(here);
+  walker.visible = p > WALK_FROM * 0.6;
+  const pulse = reduce ? 0 : (now * 0.0008) % 1;
+  ring.scale.setScalar(1 + pulse * 1.6);
+  ring.material.opacity = 0.75 * (1 - pulse);
+  dot.position.y = PIN + (reduce ? 0 : Math.sin(now * 0.002) * 0.04);
+  steps.count = clamp(Math.floor(walked / STEP), 0, stepCount);
+  if (!reduce && scene.userData.wheel) scene.userData.wheel.rotation.z = now * 0.00004;
+
+  // hex states → mask texture
+  let claimed = 0;
+  const snap = reduce || first;
+  for (const h of hexes) {
+    const open = walked > 0.05 && h.reveal <= walked;
+    const was = h.claimed;
+    h.claimed = walked > 0.05 && h.claim <= walked;
+    if (h.claimed) claimed++;
+    if (h.claimed && !was && !snap) h.glow = 1;
+    if (!h.claimed) h.glow = 0;
+    h.a = snap ? +open : h.a + ((+open) - h.a) * (1 - Math.exp(-dt * 2.6));
+    h.g = snap ? +h.claimed : h.g + ((+h.claimed) - h.g) * (1 - Math.exp(-dt * 6));
+    h.glow = Math.max(0, h.glow - dt / 1.8);
+    maskData[h.at] = h.a * 255;
+    maskData[h.at + 1] = h.g * 255;
+    maskData[h.at + 2] = h.glow * 255;
+  }
+  maskTex.needsUpdate = true;
+  if (claimed !== lastClaimed) { countEl.textContent = claimed + ' / ' + claimTotal; lastClaimed = claimed; }
+  const km = (walked / U / 1000).toFixed(1) + ' km walked';
+  if (km !== lastKm) { kmEl.textContent = 'hexes claimed · ' + km; lastKm = km; }
+  hud.hidden = p < WALK_FROM * 0.6;
+
+  // the morning gets on as you walk
+  const day = smooth(0.05, 0.9, p);
+  const elev = lerp(0.42, 0.8, day);
+  sun.color.lerpColors(DAWN.sun, DAY.sun, day);
+  sun.intensity = lerp(2.6, 3.3, day);
+  hemi.intensity = lerp(0.45, 0.9, day);
+  scene.environmentIntensity = lerp(0.45, 0.8, day);
+  fogU.uLow.value.lerpColors(DAWN.low, DAY.low, day);
+  fogU.uHigh.value.lerpColors(DAWN.high, DAY.high, day);
+  horizon.lerpColors(DAWN.hor, DAY.hor, day);
+  shared.uLit.value = lerp(0.14, 0.0, smooth(0.0, 0.6, day));
+  fogU.uTime.value = reduce ? 0 : time;
+
+  // camera: above the fog → following the walker from the south → pulled back over the whole walk
+  const portrait = camera.aspect < 0.9;
+  const drift = reduce ? 0 : Math.sin(now * 0.0001) * 5 * ZOOM;
+  const wHero = 1 - smooth(0.02, 0.15, p), wEnd = smooth(0.87, 0.99, p);
+  const az = -0.3 + 0.6 * p, back = (portrait ? 19 : 22) * ZOOM, up = (portrait ? 30 : 24) * ZOOM;
+  want.set(here.x + Math.sin(az) * back, up, here.z + Math.cos(az) * back);
+  wantLook.copy(here).setY(0.6 * ZOOM).addScaledVector(tmp.copy(ahead).setY(0), 1.5 * ZOOM);
+  // opening: high above the fog. Wide screens look north; phones look along the longer side of the walk
+  const along = spanX >= spanZ; // true: the walk runs east-west
+  const hs = clamp(Math.max(spanX, spanZ * 1.5, 45) / 140, 0.35, 1.2);
+  if (!portrait) { v3.set(centroid.x + drift, 40 * hs, centroid.z + 122 * hs); tmp.set(centroid.x, 0, centroid.z - 4 * hs); }
+  else if (along) { v3.set(centroid.x - 150 * hs, 92 * hs, centroid.z + 14 * hs + drift); tmp.set(centroid.x + 14 * hs, 0, centroid.z); }
+  else { v3.set(centroid.x + drift, 92 * hs, centroid.z + 150 * hs); tmp.set(centroid.x, 0, centroid.z - 14 * hs); }
+  want.lerp(v3, wHero); wantLook.lerp(tmp, wHero);
+  // closing: pulled back until the whole walk fits above the last card
+  if (!portrait) {
+    const ke = Math.max(spanX * 1.12 / (97.5 * camera.aspect), spanZ / 54, 0.22);
+    v3.set(centroid.x, 142 * ke, centroid.z + 114 * ke); tmp.set(centroid.x, 0, centroid.z + 12 * ke + spanZ * 0.22);
+  } else if (along) {
+    const ke = Math.max(spanX / 128, spanZ * 1.15 / 110, 0.22);
+    v3.set(centroid.x - 56 * ke, 325 * ke, centroid.z + 4 * ke); tmp.set(centroid.x - 26 * ke, 0, centroid.z);
+  } else {
+    const ke = Math.max(spanZ / 135, spanX * 1.15 / 110, 0.22);
+    v3.set(centroid.x, 325 * ke, centroid.z + 50 * ke); tmp.set(centroid.x, 0, centroid.z + 20 * ke);
+  }
+  want.lerp(v3, wEnd); wantLook.lerp(tmp, wEnd);
+  const k = reduce || first ? 1 : 1 - Math.exp(-dt * 2.2);
+  camPos.lerp(want, k);
+  camLook.lerp(wantLook, k);
+  camera.position.copy(camPos);
+  camera.lookAt(camLook);
+  const dist = camPos.distanceTo(camLook);
+  scene.fog.near = dist * 0.9;
+  scene.fog.far = dist * 3.4;
+
+  // morning sun from the south-east; its shadow box follows the view
+  sun.target.position.copy(camLook);
+  sun.position.set(0.72 * Math.cos(elev), Math.sin(elev), 0.69 * Math.cos(elev)).multiplyScalar(170).add(camLook);
+  sun.target.updateMatrixWorld();
+  const half = clamp(dist * 0.75, 8, 95), sc = sun.shadow.camera;
+  if (Math.abs(half - sc.right) > 0.5) {
+    sc.left = sc.bottom = -half; sc.right = sc.top = half;
+    sc.updateProjectionMatrix();
+  }
+
+  renderer.render(scene, camera);
+
+  // landmark labels follow their buildings; where two would overlap, the earlier one in the list wins
+  const placed = [];
+  for (const f of finds) {
+    const on = walked >= f.at && p > WALK_FROM;
+    tmp.copy(f.pos).project(camera);
+    let visible = on && tmp.z < 1 && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1;
+    if (visible) {
+      f.w ||= f.el.offsetWidth; f.h ||= f.el.offsetHeight;
+      const x = (tmp.x + 1) / 2 * vw, y = (1 - tmp.y) / 2 * vh - 14;
+      const r = [x - f.w / 2 - 4, y - f.h - 4, x + f.w / 2 + 4, y + 4];
+      if (placed.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1])) visible = false;
+      else { placed.push(r); f.el.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; }
+    }
+    f.el.classList.toggle('on', visible);
+  }
+  first = false;
+}
+
+let last = performance.now();
+const loop = now => {
+  frame(now, Math.min((now - last) / 1000, 1 / 20));
+  last = now;
+  requestAnimationFrame(loop);
+};
+if (reduce) {
+  const draw = () => frame(0, 0); // one frame per scroll; nothing animates on its own
+  addEventListener('scroll', () => requestAnimationFrame(draw), { passive: true });
+  addEventListener('resize', () => requestAnimationFrame(draw));
+  draw();
+} else {
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

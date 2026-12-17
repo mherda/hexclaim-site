@@ -17,6 +17,76 @@
           "value": "application/json"
         }
       ]
+    },
+    {
+      "source": "/where.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "Agaete"
+        }
+      ],
+      "destination": "/where/agaete.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "ES"
+        }
+      ],
+      "destination": "/where/laspalmas.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "DE"
+        }
+      ],
+      "destination": "/where/berlin.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        }
+      ],
+      "destination": "/where/krakow.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        }
+      ],
+      "destination": "/where/london.json"
+    },
+    {
+      "source": "/where.json",
+      "destination": "/where/unknown.json"
     }
   ]
 }

@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexclaim: morning fog</title>
+<meta name="description" content="A fog-of-war game for real life. Walk to clear it, one hex at a time.">
+<style>
+  :root {
+    --fog: #d9d3cc; --ink: #15171c; --muted: #4a505c; --gold: #b07800;
+    --panel: rgba(250, 249, 246, 0.86); --line: rgba(0, 0, 0, 0.08);
+  }
+  html, body { margin: 0; background: var(--fog); color: var(--ink); }
+  body {
+    font: 18px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* The 3D scene sits behind the copy. 100lvh so the mobile URL bar never resizes it. */
+  #scene { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100lvh; display: block; z-index: 0; }
+
+  .vignette { position: fixed; inset: 0; height: 100lvh; pointer-events: none; z-index: 0;
+    background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(20, 24, 34, 0.28) 100%); }
+  main { position: relative; z-index: 1; }
+  section {
+    min-height: 100vh; min-height: 100svh; display: flex; align-items: center;
+    padding: 12vh 7vw; box-sizing: border-box;
+  }
+  section:nth-of-type(even) { justify-content: flex-end; }
+  .panel {
+    max-width: 26rem; padding: 1.6rem 1.8rem; border-radius: 22px;
+    background: var(--panel); border: 1px solid var(--line);
+    backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow: 0 20px 50px rgba(20, 25, 35, 0.12);
+    opacity: 0; transform: translateY(26px) scale(0.98);
+    transition: opacity 0.9s ease, transform 0.9s cubic-bezier(.2,.7,.2,1);
+  }
+  .seen .panel { opacity: 1; transform: none; }
+
+  section.hero { justify-content: center; text-align: center; align-items: flex-start; padding-top: 16vh; }
+  .hero .panel { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; max-width: 44rem; }
+  section.cta { justify-content: center; text-align: center; min-height: 130vh; align-items: flex-end; padding-bottom: 14vh; }
+
+  .eyebrow { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); margin: 0 0 0.7rem; }
+  h1, h2 { font-family: ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: -0.02em; line-height: 1.05; margin: 0 0 0.9rem; }
+  h1 { font-size: clamp(2.8rem, 7.5vw, 5.8rem); }
+  h2 { font-size: clamp(1.8rem, 3.6vw, 2.8rem); }
+  p { margin: 0 0 0.8rem; color: var(--muted); }
+  .hero p { font-size: 1.3rem; }
+  p:last-child { margin-bottom: 0; }
+  a { color: #0a6fd6; }
+  .hint { margin-top: 2.5rem; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .hint span { display: block; font-size: 1.3rem; animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(6px); } }
+
+  .hud {
+    position: fixed; right: 16px; top: 16px; z-index: 2;
+    padding: 0.55rem 0.9rem; border-radius: 14px; font-size: 0.78rem; color: var(--muted);
+    background: var(--panel); border: 1px solid var(--line);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transition: opacity 0.6s ease;
+  }
+  .hud b { display: block; font-size: 1.3rem; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .hud[hidden] { display: block; opacity: 0; }
+
+  @media (max-width: 720px) {
+    body { font-size: 17px; }
+    section, section:nth-of-type(even) { justify-content: center; padding: 10vh 1.1rem; }
+    section:not(.hero):not(.cta) { align-items: flex-end; }
+    .panel { padding: 1.3rem 1.4rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .panel { transition: none; transform: none; }
+    .hint span { animation: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+
+<main>
+  <section class="hero">
+    <div class="panel">
+      <p class="eyebrow">Hexclaim</p>
+      <h1>Your city is under fog.</h1>
+      <p>Walk to clear it, one hex at a time.</p>
+      <div class="hint">Scroll to start walking<span>↓</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Claim</p>
+      <h2>Every 50 metres is a hex.</h2>
+      <p>The world is split into small hexagons. Walk through one and it's yours: the fog lifts, your phone pings, and the street lights up gold.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Where to?</p>
+      <h2>It can suggest where to go next.</h2>
+      <p>A daily quest, a compass target or a suggested walk, whenever you want one. Or ignore them all and wander.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Every day</p>
+      <h2>The long way round counts.</h2>
+      <p>A different street on the way to work or the shops clears new fog too. Ordinary walks stop being ordinary.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Finds</p>
+      <h2>A story in every tile.</h2>
+      <p>Pubs, statues, parks and old churches come from OpenStreetMap and Wikipedia. Collect them, earn badges and watch your neighbourhood creep towards 100&nbsp;%.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Together</p>
+      <h2>Clear the fog with friends.</h2>
+      <p>Start a friend group, set a shared goal and see whose walk lit up the map this week. iPhone and Android play in the same groups.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <p class="eyebrow">Private</p>
+      <h2>Your walks stay yours.</h2>
+      <p>Routes and claimed hexes live on your phone and in your own iCloud or Google backup. No ads, no tracking. <a href="/privacy">Privacy policy</a></p>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="panel">
+      <h2>Go and see what's out there.</h2>
+      <p>Hexclaim is in testing for iPhone and Android.</p>
+      <p><a href="/privacy">Privacy</a> · <a href="/delete-account">Delete account</a></p>
+    </div>
+  </section>
+</main>
+
+<div class="hud" id="hud" hidden aria-hidden="true"><b id="count">0</b><span id="km">hexes claimed</span></div>
+
+<!-- Copy reveals work even if WebGL or the module never loads. -->
+<script>
+  const io = new IntersectionObserver(entries => {
+    for (const e of entries) if (e.isIntersecting) e.target.classList.add('seen');
+  }, { threshold: 0.3 });
+  document.querySelectorAll('section').forEach(s => io.observe(s));
+  document.querySelector('.hero').classList.add('seen');
+</script>
+
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('scene');
+const hud = document.getElementById('hud');
+const countEl = document.getElementById('count');
+const kmEl = document.getElementById('km');
+const params = new URLSearchParams(location.search);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || params.has('still');
+const mobile = matchMedia('(max-width: 720px)').matches;
+
+// ---------- helpers ----------
+const mulberry32 = a => () => {
+  a |= 0; a = a + 0x6D2B79F5 | 0;
+  let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const hash2 = (i, j) => {
+  let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0;
+  h = Math.imul(h ^ h >>> 13, 1274126177);
+  return ((h ^ h >>> 16) >>> 0) / 4294967296;
+};
+const noise = (x, y, period = 0) => { // value noise 0..1, optionally tileable
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const w = n => period ? ((n % period) + period) % period : n;
+  const a = hash2(w(i), w(j)), b = hash2(w(i + 1), w(j)), c = hash2(w(i), w(j + 1)), d = hash2(w(i + 1), w(j + 1));
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+};
+const C = hex => new THREE.Color(hex);
+const pick = (arr, r) => arr[Math.floor(r() * arr.length)];
+
+// ---------- renderer ----------
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch {
+  canvas.remove(); // no WebGL: the copy still works over the fog colour
+  throw new Error('WebGL unavailable');
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const scene = new THREE.Scene();
+const horizon = C('#e8cfb4');
+scene.background = horizon;
+scene.fog = new THREE.Fog(horizon, 30, 120);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 600);
+
+// sky light for reflections and soft ambient: a small gradient, prefiltered
+{
+  const c = document.createElement('canvas'); c.width = 64; c.height = 32;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 32);
+  grd.addColorStop(0, '#8fb0d6'); grd.addColorStop(0.42, '#cfd9e6'); grd.addColorStop(0.5, '#f3dcc0');
+  grd.addColorStop(0.56, '#8a8378'); grd.addColorStop(1, '#5d5850');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 32);
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromEquirectangular(tex).texture;
+  pm.dispose(); tex.dispose();
+}
+const hemi = new THREE.HemisphereLight(0xbfd2ff, 0x6b6257, 0.6);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffb877, 3);
+sun.castShadow = true;
+sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 160;
+scene.add(sun, sun.target);
+
+// ---------- hex state lives in a tiny texture: R fog lifted, G claimed, B gold flash ----------
+const SQ3 = Math.sqrt(3);
+const R = 30, N = 2 * R + 1;
+const maskData = new Uint8Array(N * N * 4);
+const maskTex = new THREE.DataTexture(maskData, N, N, THREE.RGBAFormat);
+maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter;
+maskTex.needsUpdate = true;
+const shared = { uMask: { value: maskTex }, uR: { value: R }, uN: { value: N }, uLit: { value: 0.14 } };
+
+const HEX_GLSL = /* glsl */`
+  varying vec3 vWorldH;
+  uniform sampler2D uMask; uniform float uR; uniform float uN; uniform float uLit;
+  vec4 hexInfo(vec2 p, out float e) {
+    vec2 a = vec2(p.x * 0.57735027 - p.y / 3.0, p.y * 0.66666667);
+    float x = a.x, z = a.y, y = -x - z;
+    float rx = floor(x + 0.5), ry = floor(y + 0.5), rz = floor(z + 0.5);
+    float dx = abs(rx - x), dy = abs(ry - y), dz = abs(rz - z);
+    if (dx > dy && dx > dz) rx = -ry - rz; else if (dy > dz) ry = -rx - rz; else rz = -rx - ry;
+    vec2 c = vec2(1.7320508 * (rx + rz * 0.5), 1.5 * rz);
+    vec2 l = abs(p - c);
+    e = max(l.x, l.x * 0.5 + l.y * 0.8660254) / 0.8660254;
+    return texture2D(uMask, (vec2(rx, rz) + uR + 0.5) / uN);
+  }`;
+// claimed hexes are projected onto the city like the app's overlay: green fill, bright edge, gold flash
+const TINT_FRAG = /* glsl */`
+  float hexE; vec4 hexM = hexInfo(vWorldH.xz, hexE);
+  float hexAA = fwidth(hexE) * 1.5;
+  float hexLine = smoothstep(0.955 - hexAA, 0.985, hexE);
+  float hexH = 1.0 - 0.6 * smoothstep(0.03, 0.5, vWorldH.y);
+  vec3 hexC = mix(vec3(0.20, 0.78, 0.40), vec3(1.0, 0.68, 0.10), hexM.b);
+  hexC = mix(vec3(1.0), hexC, hexM.g);
+  float hexA = clamp((hexM.g * (0.09 + 0.55 * hexM.b) + hexLine * (hexM.g * 0.75 + (1.0 - hexM.g) * hexM.r * 0.10)) * hexH, 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, hexC, hexA);
+  vec3 hexEmit = hexC * (hexM.b * 0.55 + hexLine * hexM.g * 0.2) * hexH;`;
+// walls get storeys of windows drawn in the shader; a few are still lit at dawn
+const WALL_FRAG = /* glsl */`
+  vec3 wN = normalize(vObjN);
+  if (wN.y > 0.5) {
+    diffuseColor.rgb = vec3(0.21, 0.215, 0.23);
+  } else if (wN.y > -0.5) {
+    bool xFace = abs(wN.x) > 0.5;
+    float fw = xFace ? vScl.z : vScl.x;
+    float bays = max(1.0, floor(fw / 0.085));
+    float cu = ((xFace ? vObjP.z : vObjP.x) / fw + 0.5) * bays;
+    float cv = vObjP.y / 0.1;
+    vec2 cell = vec2(floor(cu), floor(cv));
+    vec2 f = fract(vec2(cu, cv));
+    float aa = clamp(max(fwidth(cu), fwidth(cv)), 0.0001, 1.0);
+    float fade = 1.0 - smoothstep(0.2, 0.55, aa);
+    float shop = step(cell.y, 0.5) * step(3.5, vScl.y / 0.1);
+    float x0 = mix(0.24, 0.08, shop), y0 = mix(0.30, 0.12, shop);
+    float wx = smoothstep(x0 - aa, x0 + aa, f.x) * (1.0 - smoothstep(1.0 - x0 - aa, 1.0 - x0 + aa, f.x));
+    float wy = smoothstep(y0 - aa, y0 + aa, f.y) * (1.0 - smoothstep(0.80 - aa, 0.80 + aa, f.y));
+    float top = step(cell.y + 0.5, floor(vScl.y / 0.1 + 0.01));
+    winMask = mix(0.25, wx * wy, fade) * top;
+    float rnd = fract(sin(dot(cell + vSeed * 91.7, vec2(12.9898, 78.233))) * 43758.5453);
+    winLit = step(rnd, uLit) * winMask;
+    diffuseColor.rgb *= 1.0 - 0.10 * step(f.y, 0.07) * fade;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.10, 0.14), winMask);
+  }`;
+
+function patch(mat, walls = false) {
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, shared);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorldH;\n' +
+        (walls ? 'varying vec3 vObjP; varying vec3 vObjN; varying vec3 vScl; varying float vSeed;\n' : ''))
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec4 wpH = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          wpH = instanceMatrix * wpH;
+        #endif
+        vWorldH = (modelMatrix * wpH).xyz;` + (walls ? `
+        #ifdef USE_INSTANCING
+          vScl = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+          vSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+        #else
+          vScl = vec3(1.0); vSeed = 0.0;
+        #endif
+        vObjP = vec3(position.x * vScl.x, (position.y + 0.5) * vScl.y, position.z * vScl.z);
+        vObjN = normal;` : ''));
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + HEX_GLSL +
+        (walls ? '\nvarying vec3 vObjP; varying vec3 vObjN; varying vec3 vScl; varying float vSeed;\n' : ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat winMask = 0.0; float winLit = 0.0;\n' + (walls ? WALL_FRAG : '') + TINT_FRAG)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.1, winMask);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += hexEmit + vec3(1.0, 0.72, 0.40) * winLit * 0.9;');
+  };
+  mat.customProgramCacheKey = () => walls ? 'hexwall' : 'hexflat';
+  return mat;
+}
+
+// ---------- the city, built in its own frame and turned so nothing lines up with the screen ----------
+const ROT = 0.3;
+const city = new THREE.Group();
+city.rotation.y = ROT;
+scene.add(city);
+const rnd = mulberry32(23);
+const EXT_X = mobile ? 24 : 32, EXT_Z = mobile ? 20 : 26;
+
+// streets: lines of constant x and of constant z, every few a wider road
+const xs = [], zs = [];
+for (let x = -EXT_X, i = 0; x <= EXT_X; x += 2.3 + rnd() * 1.3, i++) xs.push({ c: x, w: i % 4 === 2 ? 0.46 : 0.3 });
+for (let z = -EXT_Z, j = 0; z <= EXT_Z; z += 1.9 + rnd() * 1.0, j++) zs.push({ c: z, w: j % 4 === 1 ? 0.46 : 0.3 });
+const jr = Math.max(3, zs.findIndex(z => z.c > -7));        // the river fills the block row jr..jr+1
+const riverZ0 = zs[jr].c + zs[jr].w / 2 + 0.1, riverZ1 = zs[jr + 1].c - zs[jr + 1].w / 2 - 0.1;
+const isBridge = i => i % 3 === 0;
+
+const boxes = [], walls = [], roofs = [], trees = [];
+const box = (x, y, z, sx, sy, sz, color) => boxes.push([x, y, z, sx, sy, sz, color]);
+const slab = (x0, x1, z0, z1, h, color, y = 0) => box((x0 + x1) / 2, y + h / 2, (z0 + z1) / 2, x1 - x0, h, z1 - z0, color);
+const tree = (x, z, s) => trees.push([x, z, s]);
+
+const PAVE = C('#aaa59b'), GRASS = [C('#6c9750'), C('#779f58'), C('#628c4a')], STONE = C('#9b968c'), DASH = C('#cfcdc6');
+const ASPHALT = C('#45484d'), GRAVEL = C('#c2b9a3');
+const WALLS = ['#9c5a3c', '#a8674a', '#8a4f38', '#c9b27c', '#bfa878', '#e6dfd0', '#d9d2c4', '#efe9dc', '#a9a59c', '#b98a6a'].map(C);
+const GLASS = ['#8fa3b3', '#7d8b97', '#9aa9b0'].map(C);
+const ROOFS = ['#4b4f57', '#5a5d63', '#43464d', '#8c4a35', '#7a4334'].map(C);
+const CARS = ['#c8c8c8', '#2b2d33', '#8a1f1f', '#1f3b6e', '#e8e6e0', '#55595f', '#3d5a4a'].map(C);
+const DARK = C('#23262b');
+
+function building(cx, cz, w, d, storeys, axis, color) {
+  const h = storeys * 0.1 + 0.02;
+  walls.push([cx, h / 2 + 0.02, cz, w, h, d, color]);
+  if (storeys <= 4 && rnd() < 0.85) {
+    roofs.push([cx, h + 0.02, cz, axis === 'x' ? w : d, 0.07 + rnd() * 0.05, (axis === 'x' ? d : w) + 0.03, axis, pick(ROOFS, rnd)]);
+  } else if (rnd() < 0.5) {
+    box(cx + (rnd() - 0.5) * w * 0.4, h + 0.045, cz + (rnd() - 0.5) * d * 0.4, 0.09, 0.05, 0.07, STONE); // rooftop plant
+  }
+}
+
+function perimeterBlock(x0, x1, z0, z1) {
+  slab(x0, x1, z0, z1, 0.02, PAVE);
+  const pv = 0.09, ax0 = x0 + pv, ax1 = x1 - pv, az0 = z0 + pv, az1 = z1 - pv;
+  const W = ax1 - ax0, D = az1 - az0;
+  if (W < 0.9 || D < 0.9) return;
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const zone = noise(cx * 0.06 + 9, cz * 0.06 + 4) * 0.6 + Math.max(0, 1 - Math.hypot(cx, cz) / 34) * 0.6;
+  const base = 2 + Math.floor(zone * 3.4);
+  const dp = Math.min(0.4 + rnd() * 0.12, D * 0.36, W * 0.36);
+  const row = (from, to, place) => {
+    let at = from, storeys = base, color = pick(WALLS, rnd);
+    while (at < to - 0.02) {
+      let w = 0.28 + rnd() * 0.3;
+      if (to - at - w < 0.24) w = to - at;
+      if (rnd() < 0.45) { storeys = clamp(base + Math.floor(rnd() * 3) - 1, 2, 7); color = pick(WALLS, rnd); }
+      place(at + w / 2, w, storeys, color);
+      at += w;
+    }
+  };
+  for (const zc of [az0 + dp / 2, az1 - dp / 2]) row(ax0, ax1, (c, w, s, col) => building(c, zc, w, dp, s, 'x', col));
+  for (const xc of [ax0 + dp / 2, ax1 - dp / 2]) row(az0 + dp, az1 - dp, (c, w, s, col) => building(xc, c, dp, w, s, 'z', col));
+  // courtyard
+  const g0 = ax0 + dp + 0.02, g1 = ax1 - dp - 0.02, h0 = az0 + dp + 0.02, h1 = az1 - dp - 0.02;
+  if (g1 - g0 > 0.2 && h1 - h0 > 0.2) {
+    slab(g0, g1, h0, h1, 0.012, pick(GRASS, rnd), 0.02);
+    for (let k = 0, n = Math.floor(rnd() * 4); k < n; k++) tree(lerp(g0, g1, 0.15 + rnd() * 0.7), lerp(h0, h1, 0.15 + rnd() * 0.7), 0.07 + rnd() * 0.06);
+  }
+  // street trees on some pavements
+  if (rnd() < 0.35) for (let x = x0 + 0.3; x < x1 - 0.2; x += 0.42) { tree(x, z0 + 0.04, 0.06 + rnd() * 0.02); tree(x, z1 - 0.04, 0.06 + rnd() * 0.02); }
+}
+
+function park(x0, x1, z0, z1) {
+  slab(x0, x1, z0, z1, 0.02, PAVE);
+  slab(x0 + 0.06, x1 - 0.06, z0 + 0.06, z1 - 0.06, 0.012, pick(GRASS, rnd), 0.02);
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  slab(x0 + 0.06, x1 - 0.06, cz - 0.035, cz + 0.035, 0.004, GRAVEL, 0.032);
+  slab(cx - 0.035, cx + 0.035, z0 + 0.06, z1 - 0.06, 0.004, GRAVEL, 0.032);
+  for (let k = 0, n = 12 + Math.floor(rnd() * 14); k < n; k++) {
+    const x = lerp(x0 + 0.15, x1 - 0.15, rnd()), z = lerp(z0 + 0.15, z1 - 0.15, rnd());
+    if (Math.abs(x - cx) < 0.1 || Math.abs(z - cz) < 0.1) continue;
+    tree(x, z, 0.09 + rnd() * 0.1);
+  }
+}
+
+function towerBlock(x0, x1, z0, z1) {
+  slab(x0, x1, z0, z1, 0.02, PAVE);
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = 0.6 + rnd() * 0.3;
+  const storeys = 17 + Math.floor(rnd() * 11);
+  walls.push([cx, storeys * 0.05 + 0.03, cz, w, storeys * 0.1 + 0.02, w * (0.8 + rnd() * 0.4), pick(GLASS, rnd)]);
+  box(cx, storeys * 0.1 + 0.08, cz, w * 0.4, 0.08, w * 0.3, STONE);
+  for (let k = 0; k < 6; k++) tree(lerp(x0 + 0.15, x1 - 0.15, rnd()), rnd() < 0.5 ? z0 + 0.15 : z1 - 0.15, 0.07);
+}
+
+for (let i = 0; i < xs.length - 1; i++) {
+  for (let j = 0; j < zs.length - 1; j++) {
+    if (j === jr) continue; // river row
+    const x0 = xs[i].c + xs[i].w / 2, x1 = xs[i + 1].c - xs[i + 1].w / 2;
+    const z0 = zs[j].c + zs[j].w / 2, z1 = zs[j + 1].c - zs[j + 1].w / 2;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = rnd();
+    if (Math.hypot(cx, cz) < 20 && r < 0.1) towerBlock(x0, x1, z0, z1);
+    else if (r < 0.17) park(x0, x1, z0, z1);
+    else perimeterBlock(x0, x1, z0, z1);
+  }
+}
+
+// river: embankments, tree rows, bridges on every third street
+for (const [z, s] of [[riverZ0, -1], [riverZ1, 1]]) {
+  box(0, -0.04, z + s * 0.05, 500, 0.14, 0.1, STONE);
+  for (let x = -EXT_X; x < EXT_X; x += 0.55) tree(x + rnd() * 0.1, z + s * 0.05, 0.07 + rnd() * 0.03);
+}
+xs.forEach((l, i) => {
+  if (!isBridge(i)) return;
+  const zc = (riverZ0 + riverZ1) / 2, len = riverZ1 - riverZ0 + 0.3;
+  box(l.c, -0.03, zc, l.w + 0.14, 0.06, len, ASPHALT);
+  for (const s of [-1, 1]) box(l.c + s * (l.w / 2 + 0.05), 0.02, zc, 0.03, 0.05, len, STONE);
+  box(l.c, -0.1, zc, l.w * 0.6, 0.1, 0.12, STONE);
+});
+
+// lane dashes on the wide roads, and parked cars along all of them
+const overWater = z => z > riverZ0 - 0.1 && z < riverZ1 + 0.1;
+zs.forEach((l, j) => {
+  if (l.w > 0.4) for (let x = xs[0].c; x < xs[xs.length - 1].c; x += 0.34) box(x, 0.003, l.c, 0.14, 0.004, 0.014, DASH);
+  for (let i = 0; i < xs.length - 1; i++) for (const s of [-1, 1]) {
+    for (let x = xs[i].c + 0.45; x < xs[i + 1].c - 0.45; x += 0.2) {
+      if (rnd() > 0.4) continue;
+      const z = l.c + s * (l.w / 2 - 0.045);
+      box(x, 0.022, z, 0.15, 0.034, 0.062, pick(CARS, rnd));
+      box(x - 0.01, 0.05, z, 0.08, 0.026, 0.054, DARK);
+    }
+  }
+});
+xs.forEach((l, i) => {
+  if (l.w > 0.4) for (let z = zs[0].c; z < zs[zs.length - 1].c; z += 0.34) {
+    if (overWater(z) && !isBridge(i)) continue;
+    box(l.c, 0.003, z, 0.014, 0.004, 0.14, DASH);
+  }
+  for (let j = 0; j < zs.length - 1; j++) for (const s of [-1, 1]) {
+    if (j === jr) continue;
+    for (let z = zs[j].c + 0.45; z < zs[j + 1].c - 0.45; z += 0.2) {
+      if (rnd() > 0.4) continue;
+      const x = l.c + s * (l.w / 2 - 0.045);
+      box(x, 0.022, z, 0.062, 0.034, 0.15, pick(CARS, rnd));
+      box(x, 0.05, z - 0.01, 0.054, 0.026, 0.08, DARK);
+    }
+  }
+});
+
+// ---------- turn the lists into instanced meshes ----------
+const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+function instanced(geo, mat, list, each, shadows = true) {
+  const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+  list.forEach((item, i) => each(item, i, mesh));
+  mesh.castShadow = mesh.receiveShadow = shadows;
+  mesh.frustumCulled = false;
+  city.add(mesh);
+  return mesh;
+}
+const unitBox = new THREE.BoxGeometry(1, 1, 1);
+instanced(unitBox, patch(new THREE.MeshStandardMaterial({ roughness: 0.9 })), boxes, ([x, y, z, sx, sy, sz, color], i, mesh) => {
+  m4.compose(v3.set(x, y, z), q4.identity(), s3.set(sx, sy, sz));
+  mesh.setMatrixAt(i, m4); mesh.setColorAt(i, color);
+});
+instanced(unitBox, patch(new THREE.MeshStandardMaterial({ roughness: 0.88 }), true), walls, ([x, y, z, sx, sy, sz, color], i, mesh) => {
+  m4.compose(v3.set(x, y, z), q4.identity(), s3.set(sx, sy, sz));
+  mesh.setMatrixAt(i, m4); mesh.setColorAt(i, color);
+});
+const roofGeo = new THREE.BufferGeometry();
+roofGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+  -.5, 0, .5, .5, 0, .5, .5, 1, 0, -.5, 0, .5, .5, 1, 0, -.5, 1, 0,
+  .5, 0, -.5, -.5, 0, -.5, -.5, 1, 0, .5, 0, -.5, -.5, 1, 0, .5, 1, 0,
+  .5, 0, .5, .5, 0, -.5, .5, 1, 0,
+  -.5, 0, -.5, -.5, 0, .5, -.5, 1, 0], 3));
+roofGeo.computeVertexNormals();
+instanced(roofGeo, patch(new THREE.MeshStandardMaterial({ roughness: 0.8 })), roofs, ([x, y, z, len, h, depth, axis, color], i, mesh) => {
+  q4.setFromAxisAngle(UP, axis === 'x' ? 0 : Math.PI / 2);
+  m4.compose(v3.set(x, y, z), q4, s3.set(len, h, depth));
+  mesh.setMatrixAt(i, m4); mesh.setColorAt(i, color);
+});
+const canopyGeo = new THREE.IcosahedronGeometry(1, 1);
+{ // lumpy canopies
+  const p = canopyGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const k = 0.82 + 0.3 * hash2(Math.round(p.getX(i) * 50), Math.round(p.getY(i) * 50 + p.getZ(i) * 31));
+    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.9, p.getZ(i) * k);
+  }
+  canopyGeo.computeVertexNormals();
+}
+const LEAF = ['#4f7f3f', '#5d8c46', '#446e3a', '#6b8f3e', '#3f6a3a'].map(C);
+instanced(canopyGeo, new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), trees, ([x, z, s], i, mesh) => {
+  q4.setFromAxisAngle(UP, i * 2.4);
+  m4.compose(v3.set(x, 0.03 + s * 1.35, z), q4, s3.set(s, s * 1.15, s));
+  mesh.setMatrixAt(i, m4); mesh.setColorAt(i, LEAF[i % LEAF.length]);
+});
+instanced(new THREE.CylinderGeometry(0.12, 0.16, 1, 5), new THREE.MeshStandardMaterial({ color: '#4a3b2e', roughness: 1 }), trees, ([x, z, s], i, mesh) => {
+  m4.compose(v3.set(x, 0.03 + s * 0.4, z), q4.identity(), s3.set(s, s * 0.9, s));
+  mesh.setMatrixAt(i, m4);
+});
+
+// ground either side of the river, and the water
+const groundMat = patch(new THREE.MeshStandardMaterial({ color: ASPHALT, roughness: 0.92 }));
+for (const [z0, z1] of [[-300, riverZ0], [riverZ1, 300]]) {
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(600, z1 - z0).rotateX(-Math.PI / 2), groundMat);
+  g.position.set(0, 0, (z0 + z1) / 2);
+  g.receiveShadow = true;
+  city.add(g);
+}
+const water = new THREE.Mesh(new THREE.PlaneGeometry(600, riverZ1 - riverZ0).rotateX(-Math.PI / 2),
+  patch(new THREE.MeshStandardMaterial({ color: '#2c4650', roughness: 0.08, metalness: 0.55 })));
+water.position.set(0, -0.1, (riverZ0 + riverZ1) / 2);
+water.receiveShadow = true;
+city.add(water);
+
+// ---------- the walk follows the streets ----------
+const STEPS = mobile ? 17 : 23;
+function tryRoute(seed) {
+  const r = mulberry32(seed), D = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  let i = Math.round(xs.length / 2), j = Math.min(zs.length - 5, jr + 4), dir = 3, crossed = 0;
+  const nodes = [[i, j]], seen = new Set([i + ',' + j]);
+  for (let s = 0; s < STEPS; s++) {
+    const opts = [];
+    for (const turn of [0, 1, 3]) {
+      const d = (dir + turn) % 4, ni = i + D[d][0], nj = j + D[d][1];
+      if (ni < 3 || ni > xs.length - 4 || nj < 3 || nj > zs.length - 4 || seen.has(ni + ',' + nj)) continue;
+      const river = Math.min(j, nj) === jr && j !== nj;
+      if (river && !isBridge(i)) continue;
+      opts.push([d, ni, nj, turn === 0 ? 1.5 : 1, river]);
+    }
+    if (!opts.length) return null;
+    let p = r() * opts.reduce((t, o) => t + o[3], 0);
+    const o = opts.find(o => (p -= o[3]) <= 0) || opts[0];
+    [dir, i, j] = o; crossed += o[4] ? 1 : 0;
+    seen.add(i + ',' + j); nodes.push([i, j]);
+  }
+  return crossed >= 1 ? nodes : null;
+}
+let nodes = null;
+for (let seed = 1; seed < 400 && !nodes; seed++) nodes = tryRoute(seed);
+if (!nodes) nodes = [[3, jr + 3], [xs.length - 4, jr + 3]];
+
+const corner = [];
+nodes.forEach(([i, j], k) => {
+  const p = new THREE.Vector3(xs[i].c, 0, zs[j].c);
+  const a = nodes[k - 1], b = nodes[k + 1];
+  if (a && b && (a[0] - i !== i - b[0] || a[1] - j !== j - b[1])) {
+    const din = new THREE.Vector3(xs[i].c - xs[a[0]].c, 0, zs[j].c - zs[a[1]].c).normalize();
+    const dout = new THREE.Vector3(xs[b[0]].c - xs[i].c, 0, zs[b[1]].c - zs[j].c).normalize();
+    corner.push(p.clone().addScaledVector(din, -0.24), p.clone().addScaledVector(dout, 0.24));
+  } else corner.push(p);
+});
+corner.forEach(p => p.applyAxisAngle(UP, ROT)); // city frame → world
+const curve = new THREE.CatmullRomCurve3(corner, false, 'centripetal');
+const LEN = curve.getLength();
+const SAMPLES = Math.ceil(LEN / 0.1);
+const pts = curve.getSpacedPoints(SAMPLES);
+
+// for every hex: how far along the walk its fog lifts, and when it is claimed
+const hexes = [];
+for (let q = -R; q <= R; q++) for (let r = -R; r <= R; r++) {
+  const x = SQ3 * (q + r / 2), z = 1.5 * r;
+  let reveal = Infinity, claim = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const dx = pts[i].x - x, dz = pts[i].z - z;
+    if (Math.abs(dx) > 2.2 || Math.abs(dz) > 2.2) continue;
+    const d = Math.hypot(dx, dz), at = i / SAMPLES * LEN;
+    if (d < 2.15 && at < reveal) reveal = at;
+    if (d < 0.92) { claim = at; break; }
+  }
+  if (reveal === Infinity) continue;
+  hexes.push({ q, r, x, z, reveal: Math.min(reveal, claim), claim, a: 0, g: 0, glow: 0, claimed: false, at: ((r + R) * N + q + R) * 4 });
+}
+const claimTotal = hexes.filter(h => h.claim < Infinity).length;
+
+// footprints
+const STEP = 0.11;
+const stepCount = Math.floor(LEN / STEP);
+const steps = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: '#f2f6ff', transparent: true, opacity: 0.8, depthWrite: false }), stepCount);
+for (let i = 0; i < stepCount; i++) {
+  const u = (i + 0.5) * STEP / LEN, p = curve.getPointAt(u), t = curve.getTangentAt(u), side = i % 2 ? 1 : -1;
+  q4.setFromAxisAngle(UP, Math.atan2(t.x, t.z));
+  m4.compose(v3.set(p.x - t.z * side * 0.035, 0.006, p.z + t.x * side * 0.035), q4, s3.set(0.02, 1, 0.04));
+  steps.setMatrixAt(i, m4);
+}
+steps.count = 0;
+steps.frustumCulled = false;
+steps.renderOrder = 1;
+scene.add(steps);
+
+// the walker: a location beacon, as on a map, floating above the roofs so it is never hidden
+const walker = new THREE.Group();
+const BLUE = '#2f7cf6';
+const dot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 24, 16), new THREE.MeshBasicMaterial({ color: BLUE, toneMapped: false }));
+dot.position.y = 0.62;
+const rim = new THREE.Mesh(new THREE.SphereGeometry(0.105, 24, 16), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.BackSide, toneMapped: false }));
+dot.add(rim);
+const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.6, 6), new THREE.MeshBasicMaterial({ color: '#dfe9ff' }));
+stem.position.y = 0.3;
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.135, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.7, depthWrite: false }));
+ring.position.y = 0.012;
+ring.renderOrder = 2;
+walker.add(dot, stem, ring);
+scene.add(walker);
+
+// finds: gold markers over a few hexes on the route
+const claimedHexes = hexes.filter(h => h.claim < Infinity && h.claim > 4).sort((a, b) => a.claim - b.claim);
+const finds = claimedHexes.filter((h, i) => i % Math.max(1, Math.floor(claimedHexes.length / 6)) === 2).slice(0, 6);
+const gemMat = new THREE.MeshStandardMaterial({ color: '#f4b42a', emissive: '#b87400', emissiveIntensity: 0.8, metalness: 0.4, roughness: 0.25, flatShading: true });
+const gemGeo = new THREE.OctahedronGeometry(0.1, 0);
+finds.forEach((h, i) => {
+  h.gem = new THREE.Mesh(gemGeo, gemMat);
+  h.gemX = h.x + 0.45 * Math.cos(i * 2.1); h.gemZ = h.z + 0.45 * Math.sin(i * 2.1);
+  h.gem.scale.setScalar(0);
+  scene.add(h.gem);
+});
+
+// ---------- fog: stacked sheets of drifting noise, eaten away where hexes are cleared ----------
+const NOISE = 256;
+const noiseData = new Uint8Array(NOISE * NOISE);
+for (let y = 0; y < NOISE; y++) for (let x = 0; x < NOISE; x++) {
+  let v = 0, amp = 0.5, tot = 0;
+  for (let o = 0, per = 4; o < 5; o++, per *= 2, amp *= 0.5) { v += amp * noise(x / NOISE * per + o * 7, y / NOISE * per + o * 3, per); tot += amp; }
+  noiseData[y * NOISE + x] = clamp(Math.round((v / tot - 0.5) * 1.9 * 255 + 127), 0, 255);
+}
+const noiseTex = new THREE.DataTexture(noiseData, NOISE, NOISE, THREE.RedFormat);
+noiseTex.wrapS = noiseTex.wrapT = THREE.RepeatWrapping;
+noiseTex.magFilter = THREE.LinearFilter; noiseTex.minFilter = THREE.LinearMipmapLinearFilter;
+noiseTex.generateMipmaps = true; noiseTex.needsUpdate = true;
+
+const LAYERS = mobile ? 7 : 12;
+const fogU = { uTime: { value: 0 }, uNoise: { value: noiseTex }, uLow: { value: C('#9aa3b5') }, uHigh: { value: C('#f6d9b8') }, uHorizon: { value: horizon } };
+const fogGeo = new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2);
+for (let i = 0; i < LAYERS; i++) {
+  const layer = i / (LAYERS - 1);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { ...shared, ...fogU, uLayer: { value: layer }, uAlpha: { value: mobile ? 0.66 : 0.48 } },
+    vertexShader: /* glsl */`varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vW;
+      uniform sampler2D uMask; uniform sampler2D uNoise; uniform float uR; uniform float uN;
+      uniform float uTime; uniform float uLayer; uniform float uAlpha;
+      uniform vec3 uLow; uniform vec3 uHigh; uniform vec3 uHorizon;
+      void main() {
+        vec2 p = vW.xz;
+        float n1 = texture2D(uNoise, p * 0.017 + vec2(uTime * 0.0035, uLayer * 0.37)).r;
+        float n2 = texture2D(uNoise, p * 0.071 + vec2(-uTime * 0.006, uLayer * 0.61 + uTime * 0.002)).r;
+        float n = n1 * 0.62 + n2 * 0.38;
+        vec2 w = p + (vec2(n2, n1) - 0.5) * 0.7;
+        vec2 ax = vec2(w.x * 0.57735027 - w.y / 3.0, w.y * 0.66666667);
+        float rv = texture2D(uMask, (ax + uR + 0.5) / uN).r;
+        float edge = 0.30 + (n - 0.5) * 0.35 - uLayer * 0.12;
+        float cleared = smoothstep(edge, edge + 0.32, rv);
+        float billow = mix(1.0, 0.25 + 0.75 * smoothstep(0.28, 0.66, n), uLayer * uLayer);
+        float a = uAlpha * (1.0 - cleared) * billow;
+        float crest = smoothstep(0.25, 0.8, n);
+        vec3 col = mix(uLow, uHigh, clamp(uLayer * 0.75 + crest * 0.45 - 0.1, 0.0, 1.0)) * (0.86 + 0.22 * crest);
+        float d = distance(cameraPosition, vW);
+        col = mix(col, uHorizon, smoothstep(50.0, 260.0, d));
+        gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const sheet = new THREE.Mesh(fogGeo, mat);
+  sheet.position.y = 0.12 + layer * 0.95;
+  sheet.renderOrder = 10 + i;
+  sheet.frustumCulled = false;
+  scene.add(sheet);
+}
+
+// the trail's middle, for the closing shot
+const centroid = new THREE.Vector3();
+pts.forEach(p => centroid.add(p));
+centroid.divideScalar(pts.length);
+
+// ---------- scroll → walk ----------
+const progress = () => {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  return max > 0 ? clamp(scrollY / max, 0, 1) : 0;
+};
+const WALK_FROM = 0.07, WALK_TO = 0.86;
+let walked = 0, time = 0;
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+const want = new THREE.Vector3(), wantLook = new THREE.Vector3(), tmp = new THREE.Vector3();
+const DAWN = { sun: C('#ffb070'), low: C('#98a1b4'), high: C('#f7d7b2'), hor: C('#e9cdb0') };
+const DAY = { sun: C('#fff0dc'), low: C('#c2c8d0'), high: C('#f6f4f0'), hor: C('#dfe2e4') };
+let first = true, lastClaimed = -1, lastKm = '';
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, pr = renderer.getPixelRatio();
+  if (canvas.width === Math.round(w * pr) && canvas.height === Math.round(h * pr)) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w / h < 0.9 ? 40 : 30;
+  camera.updateProjectionMatrix();
+}
+
+function frame(now, dt) {
+  resize();
+  time += dt;
+  const p = progress();
+  const target = smooth(WALK_FROM, WALK_TO, p) * LEN;
+  walked = reduce || first ? target : walked + (target - walked) * (1 - Math.exp(-dt * 5));
+  const u = clamp(walked / LEN, 0, 1);
+  const here = curve.getPointAt(u);
+  const ahead = curve.getTangentAt(u);
+
+  // walker and footprints
+  walker.position.copy(here);
+  walker.visible = p > WALK_FROM * 0.6;
+  const pulse = reduce ? 0 : (now * 0.0008) % 1;
+  ring.scale.setScalar(1 + pulse * 1.6);
+  ring.material.opacity = 0.75 * (1 - pulse);
+  dot.position.y = 0.62 + (reduce ? 0 : Math.sin(now * 0.002) * 0.02);
+  steps.count = clamp(Math.floor(walked / STEP), 0, stepCount);
+
+  // hex states → mask texture
+  let claimed = 0;
+  for (const h of hexes) {
+    const open = walked > 0.05 && h.reveal <= walked;
+    const was = h.claimed;
+    h.claimed = walked > 0.05 && h.claim <= walked;
+    if (h.claimed) claimed++;
+    if (h.claimed && !was && !first && !reduce) h.glow = 1;
+    if (!h.claimed) h.glow = 0;
+    const snap = reduce || first;
+    h.a = snap ? +open : h.a + ((+open) - h.a) * (1 - Math.exp(-dt * 2.6));
+    h.g = snap ? +h.claimed : h.g + ((+h.claimed) - h.g) * (1 - Math.exp(-dt * 6));
+    h.glow = Math.max(0, h.glow - dt / 1.8);
+    maskData[h.at] = h.a * 255;
+    maskData[h.at + 1] = h.g * 255;
+    maskData[h.at + 2] = h.glow * 255;
+    if (h.gem) {
+      const s = smooth(0.6, 1, h.a);
+      h.gem.scale.setScalar(s * (1 + (reduce ? 0 : 0.12 * Math.sin(now * 0.005 + h.q))));
+      h.gem.rotation.y = reduce ? 0.6 : now * 0.0015;
+      h.gem.position.set(h.gemX, 0.85 + (reduce ? 0 : Math.sin(now * 0.002 + h.r) * 0.04), h.gemZ);
+    }
+  }
+  maskTex.needsUpdate = true;
+  if (claimed !== lastClaimed) { countEl.textContent = claimed + ' / ' + claimTotal; lastClaimed = claimed; }
+  const km = (walked * 0.029).toFixed(1) + ' km walked';
+  if (km !== lastKm) { kmEl.textContent = 'hexes claimed · ' + km; lastKm = km; }
+  hud.hidden = p < WALK_FROM * 0.6;
+
+  // the morning gets on as you walk: the sun climbs, the light whitens, windows go dark
+  const day = smooth(0.05, 0.9, p);
+  const elev = lerp(0.42, 0.8, day);
+  sun.color.lerpColors(DAWN.sun, DAY.sun, day);
+  sun.intensity = lerp(2.6, 3.3, day);
+  hemi.intensity = lerp(0.45, 0.9, day);
+  scene.environmentIntensity = lerp(0.45, 0.8, day);
+  fogU.uLow.value.lerpColors(DAWN.low, DAY.low, day);
+  fogU.uHigh.value.lerpColors(DAWN.high, DAY.high, day);
+  horizon.lerpColors(DAWN.hor, DAY.hor, day);
+  shared.uLit.value = lerp(0.14, 0.0, smooth(0.0, 0.6, day));
+  fogU.uTime.value = reduce ? 0 : time;
+
+  // camera: above the fog → following the walker → pulled back over the whole trail
+  const portrait = camera.aspect < 0.9;
+  const drift = reduce ? 0 : Math.sin(now * 0.0001) * 3;
+  const wHero = 1 - smooth(0.02, 0.15, p), wEnd = smooth(0.87, 0.99, p);
+  const az = -0.45 + 1.0 * p, back = portrait ? 9 : 9.5, up = portrait ? 12.5 : 10.5;
+  want.set(here.x + Math.sin(az) * back, up, here.z + Math.cos(az) * back);
+  wantLook.copy(here).addScaledVector(tmp.copy(ahead).setY(0), 0.5);
+  want.lerp(portrait ? v3.set(drift, 40, 44) : v3.set(drift, 24, 46), wHero);
+  wantLook.lerp(tmp.set(0, 0, portrait ? 2 : 5), wHero);
+  want.lerp(portrait ? v3.set(centroid.x, 62, centroid.z + 24) : v3.set(centroid.x + 6, 44, centroid.z + 30), wEnd);
+  wantLook.lerp(tmp.copy(centroid).add(v3.set(0, 0, portrait ? 9 : 5)), wEnd);
+  const k = reduce || first ? 1 : 1 - Math.exp(-dt * 2.2);
+  camPos.lerp(want, k);
+  camLook.lerp(wantLook, k);
+  camera.position.copy(camPos);
+  camera.lookAt(camLook);
+  const dist = camPos.distanceTo(camLook);
+  scene.fog.near = dist * 0.9;
+  scene.fog.far = dist * 3.2;
+
+  // sun and its shadow box follow the view
+  sun.target.position.copy(camLook);
+  sun.position.set(-0.62 * Math.cos(elev), Math.sin(elev), 0.78 * Math.cos(elev)).multiplyScalar(70).add(camLook);
+  sun.target.updateMatrixWorld();
+  const half = clamp(dist * 0.75, 8, 26), sc = sun.shadow.camera;
+  if (Math.abs(half - sc.right) > 0.5) {
+    sc.left = sc.bottom = -half; sc.right = sc.top = half;
+    sc.updateProjectionMatrix();
+  }
+
+  renderer.render(scene, camera);
+  first = false;
+}
+
+let last = performance.now();
+const loop = now => {
+  frame(now, Math.min((now - last) / 1000, 1 / 20));
+  last = now;
+  requestAnimationFrame(loop);
+};
+if (reduce) {
+  // one frame per scroll; nothing animates on its own
+  const draw = () => frame(0, 0);
+  addEventListener('scroll', () => requestAnimationFrame(draw), { passive: true });
+  addEventListener('resize', () => requestAnimationFrame(draw));
+  draw();
+} else {
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
