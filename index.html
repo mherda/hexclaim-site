@@ -354,7 +354,8 @@ function patch(mat, walls = false) {
 // Which city: ?city=… wins, then where the visitor is (the host answers /where.json from their IP),
 // then their time zone, then London.
 // id, name, latitude, longitude (generated from tools/cities.mjs)
-const CITY_LIST = [  ["london", "London", 51.507, -0.100], ["berlin", "Berlin", 52.518, 13.393], ["krakow", "Kraków", 50.056, 19.940],
+const CITY_LIST = [
+  ["london", "London", 51.507, -0.100], ["berlin", "Berlin", 52.518, 13.393], ["krakow", "Kraków", 50.056, 19.940],
   ["laspalmas", "Las Palmas", 28.139, -15.437], ["agaete", "Agaete", 28.100, -15.706], ["paris", "Paris", 48.859, 2.322],
   ["rome", "Rome", 41.897, 12.473], ["madrid", "Madrid", 40.417, -3.699], ["amsterdam", "Amsterdam", 52.367, 4.890],
   ["vienna", "Vienna", 48.209, 16.365], ["prague", "Prague", 50.087, 14.413], ["lisbon", "Lisbon", 38.712, -9.133],
@@ -363,6 +364,10 @@ const CITY_LIST = [  ["london", "London", 51.507, -0.100], ["berlin", "Berlin", 
   ["bristol", "Bristol", 51.452, -2.594], ["leeds", "Leeds", 53.797, -1.541], ["cardiff", "Cardiff", 51.474, -3.172],
   ["belfast", "Belfast", 54.602, -5.922], ["newcastle", "Newcastle", 54.971, -1.610], ["solihull", "Solihull", 52.412, -1.775],
   ["cambridge", "Cambridge", 52.205, 0.117], ["oxford", "Oxford", 51.752, -1.254], ["reading", "Reading", 51.456, -0.968],
+  ["warsaw", "Warsaw", 52.242, 21.012], ["wroclaw", "Wrocław", 51.111, 17.039], ["gdansk", "Gdańsk", 54.355, 18.654],
+  ["poznan", "Poznań", 52.407, 16.935], ["lodz", "Łódź", 51.763, 19.457], ["katowice", "Katowice", 50.259, 19.026],
+  ["szczecin", "Szczecin", 53.427, 14.557], ["lublin", "Lublin", 51.248, 22.566], ["pszczyna", "Pszczyna", 49.980, 18.943],
+  ["bielsko", "Bielsko-Biała", 49.825, 19.050],
 ];
 const CITY_IDS = CITY_LIST.map(c => c[0]);
 const BY_ZONE = {

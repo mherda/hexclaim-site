@@ -4,8 +4,8 @@ The site's home page (`/index.html`). A real city sits under morning fog; as you
 follows a real route past its landmarks, the fog lifts around them and the 50 m hexes they pass
 through are claimed, as in the app.
 
-The page shows one of 27 places, chosen by where the visitor is: London (the default), thirteen
-other UK cities and towns, the main European capitals, Kraków, Las Palmas and Agaete. A switcher
+The page shows one of 37 places, chosen by where the visitor is: London (the default), thirteen
+other UK cities and towns, eleven Polish ones, the main European capitals, Las Palmas and Agaete. A switcher
 in the corner lets the visitor change it. See "Which city a visitor gets" below.
 
 - `index.html`: the page, its styles and all the 3D code. No build step.
@@ -43,6 +43,8 @@ The page asks, in this order:
    Within the UK, a visitor whose IP is placed in one of the listed cities or towns gets it;
    otherwise Scotland gets Edinburgh, Wales gets Cardiff, Northern Ireland gets Belfast and the
    rest gets London.
+   Within Poland, a named town comes first, then the voivodeship (Silesia gets Katowice, Lower
+   Silesia gets Wrocław, and so on), and the rest gets Kraków.
 3. **The browser's time zone**, if step 2 gave no answer (including local preview, where
    `/where.json` is a 404). Each city's national time zone maps to it; Canary time maps to Las
    Palmas. Canary time also overrides any IP answer other than Agaete, because IP lookups for
@@ -135,6 +137,16 @@ The cities as built:
 | Cambridge | The Fitzwilliam Museum to Magdalene Bridge | 1,906 | 1,338 | 4.2 km | 0.2 MB |
 | Oxford | The Castle to Magdalen Tower | 2,699 | 2,220 | 3.1 km | 0.2 MB |
 | Reading | The station to the Minster | 2,388 | 2,198 | 2.4 km | 0.2 MB |
+| Warsaw | The Barbican to the Palace of Culture and Science | 3,947 | 490 | 3.9 km | 0.5 MB |
+| Wrocław | The Opera, the Market Square, Ostrów Tumski | 4,355 | 1,286 | 2.8 km | 0.5 MB |
+| Gdańsk | Upland Gate, Długa, the Crane, the Solidarity Centre | 3,192 | 919 | 4.1 km | 0.3 MB |
+| Poznań | The Imperial Castle, the Old Market, the Cathedral | 3,539 | 419 | 3.2 km | 0.5 MB |
+| Łódź | Manufaktura and the length of Piotrkowska | 11,119 | 5,394 | 5.2 km | 1.0 MB |
+| Katowice | The Cathedral to Spodek and the Silesian Museum | 5,427 | 4,377 | 4.7 km | 0.5 MB |
+| Szczecin | Harbour Gate to the Chrobry Embankment | 2,110 | 64 | 2.7 km | 0.2 MB |
+| Lublin | Plac Litewski, the Old Town, the Castle | 1,589 | 1,035 | 1.7 km | 0.2 MB |
+| Pszczyna | The station, the Market Square, the Castle, the bison enclosure | 2,799 | 1,825 | 4.2 km | 0.2 MB |
+| Bielsko-Biała | The main station, Sułkowski Castle, the Town Hall | 3,036 | 2,337 | 3.6 km | 0.2 MB |
 
 File sizes are before compression; the host serves them gzipped at roughly a quarter of that.
 Las Palmas, Rome and Lisbon have few building heights in OpenStreetMap, so most of their

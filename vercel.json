@@ -368,6 +368,326 @@
           "type": "header",
           "key": "x-vercel-ip-country",
           "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Pszczyna)"
+        }
+      ],
+      "destination": "/where/pszczyna.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Bielsko(-|%20| )?Bia(%C5%82|ł|l)a.*)"
+        }
+      ],
+      "destination": "/where/bielsko.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Warszawa|Warsaw)"
+        }
+      ],
+      "destination": "/where/warsaw.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Wroc(%C5%82|ł|l)aw)"
+        }
+      ],
+      "destination": "/where/wroclaw.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Gda(%C5%84|ń|n)sk|Sopot|Gdynia)"
+        }
+      ],
+      "destination": "/where/gdansk.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Pozna(%C5%84|ń|n))"
+        }
+      ],
+      "destination": "/where/poznan.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "((%C5%81|Ł|L)(%C3%B3|ó|o)d(%C5%BA|ź|z))"
+        }
+      ],
+      "destination": "/where/lodz.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Katowice|Chorz(%C3%B3|ó|o)w|Sosnowiec)"
+        }
+      ],
+      "destination": "/where/katowice.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Szczecin)"
+        }
+      ],
+      "destination": "/where/szczecin.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Lublin)"
+        }
+      ],
+      "destination": "/where/lublin.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Krak(%C3%B3|ó|o)w|Cracow)"
+        }
+      ],
+      "destination": "/where/krakow.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "(14|MZ)"
+        }
+      ],
+      "destination": "/where/warsaw.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "(02|DS)"
+        }
+      ],
+      "destination": "/where/wroclaw.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "(22|PM)"
+        }
+      ],
+      "destination": "/where/gdansk.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "(30|WP)"
+        }
+      ],
+      "destination": "/where/poznan.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "(10|LD)"
+        }
+      ],
+      "destination": "/where/lodz.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "(24|SL)"
+        }
+      ],
+      "destination": "/where/katowice.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "(32|ZP)"
+        }
+      ],
+      "destination": "/where/szczecin.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "(06|LU)"
+        }
+      ],
+      "destination": "/where/lublin.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "(12|MA)"
+        }
+      ],
+      "destination": "/where/krakow.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PL"
         }
       ],
       "destination": "/where/krakow.json"
