@@ -74,6 +74,278 @@
           "type": "header",
           "key": "x-vercel-ip-country",
           "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Solihull|Shirley|Knowle)"
+        }
+      ],
+      "destination": "/where/solihull.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Cambridge)"
+        }
+      ],
+      "destination": "/where/cambridge.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Oxford)"
+        }
+      ],
+      "destination": "/where/oxford.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Reading|Caversham)"
+        }
+      ],
+      "destination": "/where/reading.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Edinburgh|Leith)"
+        }
+      ],
+      "destination": "/where/edinburgh.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Manchester|Salford)"
+        }
+      ],
+      "destination": "/where/manchester.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Birmingham)"
+        }
+      ],
+      "destination": "/where/birmingham.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Glasgow)"
+        }
+      ],
+      "destination": "/where/glasgow.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Liverpool)"
+        }
+      ],
+      "destination": "/where/liverpool.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Bristol)"
+        }
+      ],
+      "destination": "/where/bristol.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Leeds)"
+        }
+      ],
+      "destination": "/where/leeds.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Cardiff)"
+        }
+      ],
+      "destination": "/where/cardiff.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Belfast)"
+        }
+      ],
+      "destination": "/where/belfast.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(Newcastle(%20| )upon(%20| )Tyne|Newcastle|Gateshead)"
+        }
+      ],
+      "destination": "/where/newcastle.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "SCT"
+        }
+      ],
+      "destination": "/where/edinburgh.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "WLS"
+        }
+      ],
+      "destination": "/where/cardiff.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "NIR"
+        }
+      ],
+      "destination": "/where/belfast.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
         }
       ],
       "destination": "/where/london.json"

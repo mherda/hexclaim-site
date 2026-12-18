@@ -4,9 +4,9 @@ The site's home page (`/index.html`). A real city sits under morning fog; as you
 follows a real route past its landmarks, the fog lifts around them and the 50 m hexes they pass
 through are claimed, as in the app.
 
-The page shows one of thirteen cities, chosen by where the visitor is: London (the default),
-Berlin, Kraków, Las Palmas, Agaete, Paris, Rome, Madrid, Amsterdam, Vienna, Prague, Lisbon or
-Budapest. See "Which city a visitor gets" below.
+The page shows one of 27 places, chosen by where the visitor is: London (the default), thirteen
+other UK cities and towns, the main European capitals, Kraków, Las Palmas and Agaete. A switcher
+in the corner lets the visitor change it. See "Which city a visitor gets" below.
 
 - `index.html`: the page, its styles and all the 3D code. No build step.
 - `cities/<id>.json`: the map data for each city.
@@ -32,13 +32,17 @@ credit line in the bottom-left corner. It has to stay.
 The page asks, in this order:
 
 1. **`?city=` in the address**, for example `/?city=krakow`. Useful for testing and for sharing a
-   particular city. The ids are the keys in `tools/cities.mjs`: `london`, `berlin`, `krakow`, `laspalmas`,
-   `agaete`, `paris`, `rome`, `madrid`, `amsterdam`, `vienna`, `prague`, `lisbon`, `budapest`.
+   particular city. The ids are the keys in `tools/cities.mjs`.
+   A city picked in the switcher comes next: it is saved in the browser's local storage and
+   shown on later visits.
 2. **`/where.json`.** This file does not exist. `vercel.json` rewrites the request to one of the
    small files in `where/`, depending on the geolocation headers Vercel adds to every request:
    a visitor whose IP is placed in Agaete or neighbouring Gáldar gets Agaete, the rest of the Canary Islands gets Las
    Palmas, the rest of Spain gets Madrid, and each other country gets its city (Poland gets
    Kraków). Everyone else gets "unknown". The first matching rule wins, so order matters.
+   Within the UK, a visitor whose IP is placed in one of the listed cities or towns gets it;
+   otherwise Scotland gets Edinburgh, Wales gets Cardiff, Northern Ireland gets Belfast and the
+   rest gets London.
 3. **The browser's time zone**, if step 2 gave no answer (including local preview, where
    `/where.json` is a 404). Each city's national time zone maps to it; Canary time maps to Las
    Palmas. Canary time also overrides any IP answer other than Agaete, because IP lookups for
@@ -52,6 +56,16 @@ Vercel detected for the visitor.
 4. **London.**
 
 Only the country (or town, for Agaete) decides the city, and nothing about the visitor is stored.
+
+### The switcher
+
+IP location is only dependable down to the country, so the page has a switcher in the bottom-right
+corner. It lists every city, and has a "Use my location" button that asks the browser for the
+visitor's position and picks the nearest city within 150 km. The position is only compared with the
+city list in the page and is never sent anywhere. "Choose for me" clears the saved choice.
+
+The list of cities in `index.html` (`CITY_LIST`: id, name, latitude, longitude) is generated from
+`tools/cities.mjs`.
 
 ## Step 1: getting a city (offline, once per city)
 
@@ -107,6 +121,20 @@ The cities as built:
 | Prague | Powder Tower to the Castle | 4,232 | 732 | 2.9 km | 0.5 MB |
 | Lisbon | Praça do Comércio to the National Pantheon | 7,214 | 4,886 | 3.2 km | 0.5 MB |
 | Budapest | St Stephen's Basilica to Matthias Church | 3,157 | 1,321 | 4.4 km | 0.4 MB |
+| Edinburgh | Scott Monument, the Castle, the Royal Mile to Holyrood | 5,911 | 3,391 | 3.4 km | 0.5 MB |
+| Manchester | Piccadilly Gardens to the National Football Museum | 3,277 | 1,611 | 4.2 km | 0.3 MB |
+| Birmingham | The Bull Ring to Brindleyplace | 1,520 | 751 | 2.5 km | 0.2 MB |
+| Glasgow | The Cathedral to the SEC Armadillo | 4,491 | 2,936 | 4.6 km | 0.4 MB |
+| Liverpool | St George's Hall, the waterfront, Liverpool Cathedral | 4,186 | 3,308 | 4.3 km | 0.4 MB |
+| Bristol | Temple Meads to Cabot Tower | 6,574 | 4,516 | 3.6 km | 0.5 MB |
+| Leeds | The Town Hall to the Royal Armouries | 1,960 | 1,371 | 3.3 km | 0.2 MB |
+| Cardiff | The National Museum to Cardiff Bay | 13,082 | 11,848 | 4.8 km | 1.0 MB |
+| Belfast | Grand Opera House to Titanic Belfast | 7,889 | 6,249 | 3.0 km | 0.6 MB |
+| Newcastle | St James' Park to the Baltic | 1,404 | 1,147 | 3.8 km | 0.2 MB |
+| Solihull | The station to Brueton Park | 2,494 | 2,468 | 4.1 km | 0.2 MB |
+| Cambridge | The Fitzwilliam Museum to Magdalene Bridge | 1,906 | 1,338 | 4.2 km | 0.2 MB |
+| Oxford | The Castle to Magdalen Tower | 2,699 | 2,220 | 3.1 km | 0.2 MB |
+| Reading | The station to the Minster | 2,388 | 2,198 | 2.4 km | 0.2 MB |
 
 File sizes are before compression; the host serves them gzipped at roughly a quarter of that.
 Las Palmas, Rome and Lisbon have few building heights in OpenStreetMap, so most of their
@@ -188,14 +216,13 @@ The hex grid is the same pointy-top axial grid as the app, laid over the city in
 
 1. Add an entry to `tools/cities.mjs`.
 2. Run the two scripts above.
-3. Add the id to `CITY_IDS` (and a time zone to `BY_ZONE` if it has its own) in `index.html`.
-4. Add `where/<id>.json` and a rewrite in `vercel.json` for its country.
+3. Add a row to `CITY_LIST` (and a time zone to `BY_ZONE` if it has its own) in `index.html`.
+4. Add `where/<id>.json` and a rewrite in `vercel.json` for its country or town.
 
 ## The earlier prototypes
 
 | Folder | Idea |
 | --- | --- |
 | `lab/` | 2D canvas: footsteps cut hex-shaped holes in a fog layer over an SVG map. |
-| `lab/motion/` | A pre-rendered video scrubbed frame by frame, using the oil-motion pipeline. |
 | `lab/three/` | three.js, stylised: solid hex blocks of fog lift off a toy town. |
 | `lab/three-real/` | three.js, generated street-grid town with the soft fog and hex overlay used here. |

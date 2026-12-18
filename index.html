@@ -33,6 +33,28 @@
   .label.on { opacity: 1; }
   .credit { position: fixed; left: 10px; bottom: 8px; z-index: 2; font-size: 0.65rem; color: rgba(40, 44, 54, 0.75); }
   .credit a { color: inherit; }
+
+  /* city switcher, bottom right */
+  .where { position: fixed; right: 10px; bottom: 8px; z-index: 3; font-size: 0.78rem; }
+  .where summary { list-style: none; cursor: pointer; padding: 0.4rem 0.8rem; border-radius: 999px; color: var(--ink);
+    background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(20, 24, 34, 0.12);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); user-select: none; }
+  .where summary::-webkit-details-marker { display: none; }
+  .where summary span { color: var(--muted); }
+  .where summary:focus-visible, .where button:focus-visible { outline: 2px solid #2f7cf6; outline-offset: 2px; }
+  .where .menu { position: absolute; right: 0; bottom: calc(100% + 8px); width: min(19rem, calc(100vw - 20px)); box-sizing: border-box;
+    max-height: min(26rem, 70vh); overflow-y: auto; padding: 0.7rem; border-radius: 16px;
+    background: rgba(250, 249, 246, 0.97); border: 1px solid var(--line); box-shadow: 0 12px 36px rgba(20, 24, 34, 0.22); }
+  .where button { font: inherit; color: var(--ink); background: none; border: 0; border-radius: 9px; padding: 0.4rem 0.55rem;
+    text-align: left; cursor: pointer; }
+  .where button:hover { background: rgba(0, 0, 0, 0.06); }
+  .where button[aria-current="true"] { font-weight: 650; color: var(--gold); }
+  .where .near { display: block; width: 100%; text-align: center; padding: 0.55rem; margin-bottom: 0.2rem;
+    color: #fff; background: #2f7cf6; font-weight: 600; }
+  .where .near:hover { background: #1f68dc; }
+  .where .auto { display: block; width: 100%; text-align: center; color: var(--muted); }
+  .where .note { margin: 0.3rem 0.2rem 0.5rem; font-size: 0.7rem; line-height: 1.4; color: var(--muted); }
+  .where .list { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 6px; margin-top: 0.3rem; }
   main { position: relative; z-index: 1; }
   section {
     min-height: 100vh; min-height: 100svh; display: flex; align-items: center;
@@ -160,6 +182,15 @@
 </main>
 
 <div class="credit">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div>
+<details class="where" id="where">
+  <summary aria-label="Change city"><b id="whereName">City</b> <span>· change</span></summary>
+  <div class="menu">
+    <button type="button" class="near" id="nearMe">Use my location</button>
+    <p class="note" id="nearNote">Your location stays on this device. It is only used to pick the nearest city.</p>
+    <div class="list" id="cityList"></div>
+    <button type="button" class="auto" id="autoCity">Choose for me</button>
+  </div>
+</details>
 <div class="hud" id="hud" hidden aria-hidden="true"><b id="count">0</b><span id="km">hexes claimed</span></div>
 
 <!-- Copy reveals work even if WebGL or the module never loads. -->
@@ -322,7 +353,18 @@ function patch(mat, walls = false) {
 // ---------- the city: real footprints, heights and roof shapes from OpenStreetMap ----------
 // Which city: ?city=… wins, then where the visitor is (the host answers /where.json from their IP),
 // then their time zone, then London.
-const CITY_IDS = ['london', 'berlin', 'krakow', 'laspalmas', 'agaete', 'paris', 'rome', 'madrid', 'amsterdam', 'vienna', 'prague', 'lisbon', 'budapest'];
+// id, name, latitude, longitude (generated from tools/cities.mjs)
+const CITY_LIST = [  ["london", "London", 51.507, -0.100], ["berlin", "Berlin", 52.518, 13.393], ["krakow", "Kraków", 50.056, 19.940],
+  ["laspalmas", "Las Palmas", 28.139, -15.437], ["agaete", "Agaete", 28.100, -15.706], ["paris", "Paris", 48.859, 2.322],
+  ["rome", "Rome", 41.897, 12.473], ["madrid", "Madrid", 40.417, -3.699], ["amsterdam", "Amsterdam", 52.367, 4.890],
+  ["vienna", "Vienna", 48.209, 16.365], ["prague", "Prague", 50.087, 14.413], ["lisbon", "Lisbon", 38.712, -9.133],
+  ["budapest", "Budapest", 47.501, 19.043], ["edinburgh", "Edinburgh", 55.952, -3.186], ["manchester", "Manchester", 53.480, -2.243],
+  ["birmingham", "Birmingham", 52.479, -1.903], ["glasgow", "Glasgow", 55.861, -4.260], ["liverpool", "Liverpool", 53.403, -2.982],
+  ["bristol", "Bristol", 51.452, -2.594], ["leeds", "Leeds", 53.797, -1.541], ["cardiff", "Cardiff", 51.474, -3.172],
+  ["belfast", "Belfast", 54.602, -5.922], ["newcastle", "Newcastle", 54.971, -1.610], ["solihull", "Solihull", 52.412, -1.775],
+  ["cambridge", "Cambridge", 52.205, 0.117], ["oxford", "Oxford", 51.752, -1.254], ["reading", "Reading", 51.456, -0.968],
+];
+const CITY_IDS = CITY_LIST.map(c => c[0]);
 const BY_ZONE = {
   'Europe/London': 'london', 'Europe/Berlin': 'berlin', 'Europe/Warsaw': 'krakow', 'Atlantic/Canary': 'laspalmas',
   'Europe/Paris': 'paris', 'Europe/Rome': 'rome', 'Europe/Vatican': 'rome', 'Europe/Madrid': 'madrid', 'Europe/Amsterdam': 'amsterdam',
@@ -332,11 +374,18 @@ const BY_ZONE = {
 // placed in Gáldar one hour and on the mainland the next). So the last Canary city this device was shown is
 // remembered, and reused whenever the clock says Canaries but the IP has nothing better to say.
 const CANARY = ['agaete', 'laspalmas'];
+// a city picked in the switcher (by hand or by location) wins on later visits
+function chosen() { try { return localStorage.getItem('hexclaim-city'); } catch { return null; } }
+function choose(id) {
+  try { id ? localStorage.setItem('hexclaim-city', id) : localStorage.removeItem('hexclaim-city'); } catch { /* private mode */ }
+  location.href = id ? `${location.pathname}?city=${id}` : location.pathname; // the scene is built once, so reload
+}
 function recall() { try { return localStorage.getItem('hexclaim-canary'); } catch { return null; } }
 function remember(id) { if (CANARY.includes(id)) try { localStorage.setItem('hexclaim-canary', id); } catch { /* private mode */ } return id; }
 async function pickCity() {
   const asked = params.get('city');
   if (CITY_IDS.includes(asked)) return remember(asked);
+  if (CITY_IDS.includes(chosen())) return remember(chosen());
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let here = null;
   try {
@@ -360,6 +409,37 @@ try {
 }
 document.getElementById('cityName').textContent = city.name;
 document.title = `Hexclaim: ${city.name} is under fog`;
+
+// the switcher
+{
+  const box = document.getElementById('where'), note = document.getElementById('nearNote'), list = document.getElementById('cityList');
+  document.getElementById('whereName').textContent = city.name;
+  for (const [id, name] of [...CITY_LIST].sort((a, b) => a[1].localeCompare(b[1]))) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = name;
+    if (id === city.id) b.setAttribute('aria-current', 'true');
+    b.onclick = () => choose(id);
+    list.append(b);
+  }
+  document.getElementById('autoCity').onclick = () => choose(null);
+  document.getElementById('nearMe').onclick = () => {
+    if (!navigator.geolocation) { note.textContent = 'This browser cannot share a location. Pick a city below.'; return; }
+    note.textContent = 'Finding you…';
+    navigator.geolocation.getCurrentPosition(pos => {
+      const { latitude: la, longitude: lo } = pos.coords, rad = Math.PI / 180;
+      let best = null, bestKm = Infinity;
+      for (const [id, , cla, clo] of CITY_LIST) {
+        const h = Math.sin((cla - la) * rad / 2) ** 2 + Math.cos(la * rad) * Math.cos(cla * rad) * Math.sin((clo - lo) * rad / 2) ** 2;
+        const km = 12742 * Math.asin(Math.sqrt(h));
+        if (km < bestKm) { bestKm = km; best = id; }
+      }
+      if (bestKm > 150) note.textContent = 'There is no city near you yet. Pick one below.';
+      else choose(best);
+    }, () => { note.textContent = 'No location was shared. Pick a city below.'; }, { maximumAge: 600000, timeout: 15000 });
+  };
+  addEventListener('keydown', e => { if (e.key === 'Escape') box.open = false; });
+  addEventListener('pointerdown', e => { if (box.open && !box.contains(e.target)) box.open = false; });
+}
 const ZOOM = city.scale || 1; // camera distance and marker size relative to London
 const U = 1 / 28.87;            // metres → scene units; a 50 m hex has a radius of one unit
 const K = U / city.q;
