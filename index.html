@@ -604,14 +604,17 @@ city.green.forEach((g, gi) => {
     if (c) { treeSpots.push([x, z, 0.13 + hash2(gi + tries, 9) * 0.1]); k++; }
   }
 });
+const FIELDS = ['#a9ad84', '#b3b08a', '#9fa97c'].map(C); // meadows and fields: paler than parks, and no trees
+(city.fields || []).forEach((f, i) => { const r = dec(f); if (r.length >= 3) gm.flat([r], 0.016, FIELDS[i % 3]); });
 for (const r of (city.sand || []).map(dec)) if (r.length >= 3) gm.flat([r], 0.018, C('#d9c79a'));
 for (const r of (city.land || []).map(dec)) if (r.length >= 3) gm.flat([r], 0.014, C('#a39e94'));
 gm.mesh(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })), false);
 
 const rm = new Mesher(1 << 17);
-const ASPHALT = C('#4b4e53'), RAIL = C('#5d564c');
+const ASPHALT = C('#4b4e53'), RAIL = C('#5d564c'), PATH = C('#c4b99f'), STREAM = C('#35535f');
+const ROAD_C = [ASPHALT, RAIL, PATH, STREAM], ROAD_Y = [0.03, 0.034, 0.026, 0.022]; // road, railway, footpath, stream
 for (const road of city.roads) {
-  const p = dec(road.p), half = road.w * U / 2, y = (road.b ? DECK_Y : 0.03) + (road.k ? 0.004 : 0), c = road.k ? RAIL : ASPHALT;
+  const p = dec(road.p), half = road.w * U / 2, y = road.b ? DECK_Y + (road.k ? 0.004 : 0) : ROAD_Y[road.k || 0], c = ROAD_C[road.k || 0];
   for (let i = 0; i < p.length - 1; i++) {
     const a = p[i], b = p[i + 1], dx = b.x - a.x, dz = b.y - a.y, len = Math.hypot(dx, dz);
     if (len < 1e-4) continue;

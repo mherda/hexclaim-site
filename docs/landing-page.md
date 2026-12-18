@@ -103,6 +103,12 @@ What `build-city.mjs` does:
 - **Beaches, parks and woods** become flat coloured areas.
 - **Roads** keep a width per class (primary 15 m down to paths at 3.5 m) and a bridge flag.
   Tunnels are dropped. `man_made=bridge` and pier outlines become decks.
+- **Detail mode.** A city marked `detail: true` in `tools/cities.mjs` gets a second download
+  (`detail.json`) with the minor ways a big city would drown in: service roads, footpaths, tracks,
+  ground-level railways, streams and ditches, plus meadows, fields, pitches and cemeteries. Paths
+  are drawn narrow in a gravel colour, streams as thin water, fields as pale green without trees.
+  It is meant for small towns: Pszczyna, Agaete, Solihull, Bielsko-Biała, Cambridge and Oxford
+  use it.
 - **Simplifies** every outline (Douglas-Peucker, 0.4 to 1 m tolerance), snaps to a quarter-metre
   grid and delta-encodes the coordinates as integers.
 

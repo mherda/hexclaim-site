@@ -1,7 +1,7 @@
 // Turns the raw OpenStreetMap downloads for one city into the compact cities/<id>.json the page loads.
 // usage: node tools/build-city.mjs <city id> <raw data folder>      (run tools/fetch-city.mjs first)
 // Map data © OpenStreetMap contributors, ODbL.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CITIES } from './cities.mjs';
@@ -81,8 +81,10 @@ const stitch = (members, role) => stitchRuns(memberRuns(members, role));
 
 // ---------- sort the main download ----------
 const main = load('main.json').elements;
+if (cfg.detail && existsSync(join(rawDir, id, 'detail.json'))) { const seen = new Set(main.map(e => e.type + e.id)); for (const e of load('detail.json').elements) if (!seen.has(e.type + e.id)) main.push(e); }
 const SKIP = new Set(cfg.skip || []);
-const feats = [], green = [], sand = [], roads = [], decks = [], coast = [];
+const feats = [], green = [], fields = [], sand = [], roads = [], decks = [], coast = [];
+const PATHS = { service: 4, track: 3, footway: 2.4, path: 2, cycleway: 2.8, steps: 2.4 }, STREAMS = { river: 9, canal: 7, stream: 3, ditch: 1.6, drain: 1.6 };
 const WIDTH = { motorway: 16, trunk: 16, primary: 15, secondary: 12, tertiary: 10, unclassified: 8, residential: 8, pedestrian: 7, living_street: 6, primary_link: 8, secondary_link: 7, tertiary_link: 7, footway: 4.5, path: 3.5, cycleway: 4 };
 
 function addBuilding(tags, outer, holes, osmId) {
@@ -101,7 +103,8 @@ function addBuilding(tags, outer, holes, osmId) {
     glass: /glass/.test(tags['building:material'] || '') || /glass/.test(tags['building:facade:material'] || ''),
   });
 }
-const isGreen = t => /^(park|garden)$/.test(t.leisure || '') || /^(grass|forest|village_green)$/.test(t.landuse || '') || t.natural === 'wood';
+const isGreen = t => /^(park|garden|nature_reserve)$/.test(t.leisure || '') || /^(grass|forest|village_green|cemetery)$/.test(t.landuse || '') || t.natural === 'wood';
+const isField = t => /^(meadow|farmland|orchard|allotments|recreation_ground)$/.test(t.landuse || '') || /^(pitch|playground)$/.test(t.leisure || '') || /^(scrub|grassland|heath)$/.test(t.natural || '');
 const isSand = t => t.natural === 'beach' || t.natural === 'sand';
 
 for (const e of main) {
@@ -111,6 +114,7 @@ for (const e of main) {
     const inners = stitch(e.members, 'inner').map(g => ring(g)).filter(Boolean);
     if (t.building || t['building:part']) for (const o of outers) addBuilding(t, o, inners.filter(i => inside(i[0], o)), e.id);
     else if (isGreen(t)) green.push(...outers);
+    else if (isField(t)) fields.push(...outers);
     continue;
   }
   if (e.type !== 'way' || !e.geometry) continue;
@@ -119,13 +123,21 @@ for (const e of main) {
   if (t.man_made === 'bridge' || (t.man_made === 'pier' && closed(e.geometry))) { const r = ring(e.geometry, 0.8); if (r) decks.push(enc(r)); continue; }
   if (isSand(t) && closed(e.geometry)) { const r = ring(e.geometry, 1); if (r) sand.push(r); continue; }
   if (isGreen(t) && closed(e.geometry)) { const r = ring(e.geometry, 1); if (r) green.push(r); continue; }
+  if (isField(t) && closed(e.geometry)) { const r = ring(e.geometry, 1); if (r) fields.push(r); continue; }
+  if (STREAMS[t.waterway]) {
+    if (t.tunnel) continue;
+    const pts = simplify(e.geometry.filter(Boolean).map(proj), 0.8);
+    if (pts.length >= 2) roads.push({ w: STREAMS[t.waterway], b: 0, k: 3, p: enc(pts) });
+    continue;
+  }
   if (t.highway || t.railway || t.man_made === 'pier') {
     if (t.tunnel || t.covered === 'yes' || (num(t.layer) ?? 0) < 0) continue;
-    const rail = t.railway === 'rail';
-    const w = rail ? 5 : (WIDTH[t.highway] || 5) * (t.oneway === 'yes' && t.highway !== 'pedestrian' ? 0.75 : 1);
+    const rail = !!t.railway, minor = !rail && !t.bridge && PATHS[t.highway], foot = minor && t.highway !== 'service';
+    if (minor && (t.area === 'yes' || t.footway === 'sidewalk' || t.footway === 'crossing' || t.service === 'parking_aisle' || t.service === 'driveway')) continue;
+    const w = rail ? 5 : minor ? minor : (WIDTH[t.highway] || 5) * (t.oneway === 'yes' && t.highway !== 'pedestrian' ? 0.75 : 1);
     const pts = simplify(e.geometry.filter(Boolean).map(proj), 0.8);
     if (pts.length < 2) continue;
-    roads.push({ w: +w.toFixed(1), b: (t.bridge && t.bridge !== 'no') || t.man_made === 'pier' ? 1 : 0, k: rail ? 1 : 0, p: enc(pts) });
+    roads.push({ w: +w.toFixed(1), b: (t.bridge && t.bridge !== 'no') || t.man_made === 'pier' ? 1 : 0, k: rail ? 1 : foot ? 2 : 0, p: enc(pts) });
   }
 }
 
@@ -238,10 +250,10 @@ const pt = ll => { const [x, z] = proj({ lat: ll[0], lon: ll[1] }); return [Math
 const city = {
   id, name: cfg.name, q: Q, heights: cfg.heights, fogTop: cfg.fogTop, scale: cfg.scale, half: [Math.round(HX), Math.round(HZ)],
   ...(cfg.eye ? { eye: pt(cfg.eye) } : {}),
-  buildings, water, land, sand: sand.filter(r => Math.abs(area(r)) > 150).map(enc), green: green.filter(r => Math.abs(area(r)) > 150).map(enc),
+  buildings, water, land, sand: sand.filter(r => Math.abs(area(r)) > 150).map(enc), green: green.filter(r => Math.abs(area(r)) > 150).map(enc), fields: fields.filter(r => Math.abs(area(r)) > 300).map(enc),
   roads, decks, route, landmarks,
 };
 const outFile = join(dirname(fileURLToPath(import.meta.url)), '..', 'cities', id + '.json');
 writeFileSync(outFile, JSON.stringify(city));
 console.log(id, { buildings: buildings.length, outlinesDropped: dropped, noHeight: buildings.filter(b => !b.h).length, water: water.length, land: land.length,
-  sand: city.sand.length, green: city.green.length, roads: roads.length, decks: decks.length, routeKm: +routeKm.toFixed(1), coastPieces: coast.length, kB: Math.round(JSON.stringify(city).length / 1000) });
+  sand: city.sand.length, green: city.green.length, fields: city.fields.length, roads: roads.length, decks: decks.length, routeKm: +routeKm.toFixed(1), coastPieces: coast.length, kB: Math.round(JSON.stringify(city).length / 1000) });

@@ -50,7 +50,7 @@ export const CITIES = {
     ],
   },
   agaete: {
-    name: 'Agaete', bbox: [28.092, -15.719, 28.108, -15.693], heights: [4, 8], fogTop: 10, scale: 0.55,
+    name: 'Agaete', detail: true, bbox: [28.092, -15.719, 28.108, -15.693], heights: [4, 8], fogTop: 10, scale: 0.55,
     route: [[28.101, -15.699], [28.0999, -15.7007], [28.10142, -15.71066], [28.1005, -15.7118], [28.10215, -15.7106], [28.10512, -15.71181]],
     landmarks: [
       ['Huerto de las Flores', 28.101, -15.699, 8], ['Iglesia de la Concepción', 28.1002, -15.70092, 22], ['Ermita de las Nieves', 28.10142, -15.71066, 8],
@@ -192,17 +192,17 @@ export const CITIES = {
     landmarks: [["St James' Park", 54.97547, -1.62187, 60], ["Grey's Monument", 54.97383, -1.61313, 41], ['Theatre Royal', 54.97274, -1.61216, 25], ['St Nicholas Cathedral', 54.97008, -1.61123, 59], ['Castle Keep', 54.96885, -1.61039, 25], ['Tyne Bridge', 54.96796, -1.60608, 59], ['Millennium Bridge', 54.96963, -1.59916, 50], ['Baltic', 54.9692, -1.5982, 42], ['The Glasshouse', 54.96771, -1.60208, 40]],
   },
   solihull: {
-    name: 'Solihull', bbox: [52.404, -1.795, 52.42, -1.755], heights: [7, 12], fogTop: 20, scale: 0.8,
+    name: 'Solihull', detail: true, bbox: [52.404, -1.795, 52.42, -1.755], heights: [7, 12], fogTop: 20, scale: 0.8,
     route: [[52.41466, -1.78847], [52.41013, -1.78739], [52.41174, -1.77909], [52.4127, -1.7806], [52.41136, -1.77598], [52.40937, -1.77134], [52.4083, -1.762]],
     landmarks: [['Solihull Station', 52.41466, -1.78847, 8], ['Tudor Grange Park', 52.41013, -1.78739, 6], ['Touchwood', 52.41174, -1.77909, 18], ['The Core', 52.4127, -1.7806, 15], ['St Alphege Church', 52.41136, -1.77598, 55], ['Solihull School', 52.41642, -1.77075, 14], ['Malvern Park', 52.40937, -1.77134, 6], ['Brueton Park', 52.4083, -1.762, 6]],
   },
   cambridge: {
-    name: 'Cambridge', bbox: [52.196, 0.108, 52.214, 0.127], heights: [9, 15], fogTop: 24, scale: 0.8,
+    name: 'Cambridge', detail: true, bbox: [52.196, 0.108, 52.214, 0.127], heights: [9, 15], fogTop: 24, scale: 0.8,
     route: [[52.19993, 0.1199], [52.20221, 0.11505], [52.20376, 0.11769], [52.20478, 0.11654], [52.2053, 0.1183], [52.207, 0.1173], [52.2084, 0.11583], [52.20847, 0.11897], [52.20985, 0.11655]],
     landmarks: [['Fitzwilliam Museum', 52.19993, 0.1199, 22], ['Mathematical Bridge', 52.20221, 0.11505, 6], ['Corpus Clock', 52.20376, 0.11769, 10], ["King's College Chapel", 52.20478, 0.11654, 29], ["Great St Mary's", 52.2053, 0.1183, 35], ['Senate House', 52.2056, 0.117, 18], ['Trinity College', 52.207, 0.1173, 20], ['Bridge of Sighs', 52.2084, 0.11583, 8], ["St John's College", 52.20829, 0.11764, 50], ['Round Church', 52.20847, 0.11897, 15], ['Magdalene Bridge', 52.20985, 0.11655, 5]],
   },
   oxford: {
-    name: 'Oxford', bbox: [51.746, -1.269, 51.759, -1.24], heights: [10, 16], fogTop: 26, scale: 0.8,
+    name: 'Oxford', detail: true, bbox: [51.746, -1.269, 51.759, -1.24], heights: [10, 16], fogTop: 26, scale: 0.8,
     route: [[51.75194, -1.26227], [51.7555, -1.26026], [51.75195, -1.25816], [51.7502, -1.25655], [51.7528, -1.2536], [51.75345, -1.25399], [51.75432, -1.25502], [51.7545, -1.2537], [51.75172, -1.24686]],
     landmarks: [['Oxford Castle', 51.75194, -1.26227, 20], ['Ashmolean Museum', 51.7555, -1.26026, 22], ['Carfax Tower', 51.75195, -1.25816, 23], ['Christ Church', 51.7502, -1.25655, 46], ['Radcliffe Camera', 51.75345, -1.25399, 43], ['University Church', 51.7528, -1.2536, 55], ['Bodleian Library', 51.75406, -1.2547, 25], ['Sheldonian Theatre', 51.75432, -1.25502, 25], ['Bridge of Sighs', 51.7545, -1.2537, 10], ['Magdalen Tower', 51.75172, -1.24686, 44]],
   },
@@ -252,12 +252,12 @@ export const CITIES = {
     landmarks: [['Plac Litewski', 51.24838, 22.55964, 10], ['Kraków Gate', 51.24756, 22.56649, 40], ['Cathedral', 51.24671, 22.56871, 35], ['Trinitarian Tower', 51.24706, 22.56811, 60], ['Crown Tribunal', 51.24783, 22.56798, 20], ['Dominican Basilica', 51.2479, 22.57003, 30], ['Grodzka Gate', 51.24965, 22.56987, 15], ['Lublin Castle', 51.2504, 22.5722, 30]],
   },
   pszczyna: {
-    name: 'Pszczyna', bbox: [49.971, 18.923, 49.988, 18.963], heights: [7, 12], fogTop: 18, scale: 0.75,
+    name: 'Pszczyna', detail: true, bbox: [49.971, 18.923, 49.988, 18.963], heights: [7, 12], fogTop: 18, scale: 0.75,
     route: [[49.9745, 18.9565], [49.97875, 18.95025], [49.97865, 18.94214], [49.97761, 18.9424], [49.97795, 18.94128], [49.9781, 18.9404], [49.98068, 18.94066], [49.9836, 18.93]],
     landmarks: [['Railway Station', 49.9745, 18.9565, 10], ['Open-air Museum', 49.97875, 18.95025, 6], ['Pszczyna Castle', 49.9781, 18.9404, 25], ['All Saints Church', 49.97865, 18.94214, 35], ['Market Square', 49.97761, 18.9424, 8], ['Town Hall', 49.9777, 18.9427, 15], ['Gate of the Chosen', 49.97795, 18.94128, 10], ['Castle Park', 49.98068, 18.94066, 6], ['Bison Enclosure', 49.9836, 18.93, 5]],
   },
   bielsko: {
-    name: 'Bielsko-Biała', bbox: [49.816, 19.036, 49.834, 19.063], heights: [11, 17], fogTop: 28, scale: 0.9,
+    name: 'Bielsko-Biała', detail: true, bbox: [49.816, 19.036, 49.834, 19.063], heights: [11, 17], fogTop: 28, scale: 0.9,
     route: [[49.82983, 19.04522], [49.82716, 19.04954], [49.82248, 19.04454], [49.82168, 19.04454], [49.82116, 19.04271], [49.82024, 19.043], [49.82088, 19.04548], [49.82174, 19.05065]],
     landmarks: [['Main Station', 49.82983, 19.04522, 15], ['Sfera', 49.82716, 19.04954, 25], ['Plac Chrobrego', 49.82248, 19.04454, 10], ['Sułkowski Castle', 49.82168, 19.04454, 30], ['Old Town Square', 49.82116, 19.04271, 10], ["St Nicholas' Cathedral", 49.82024, 19.043, 61], ['Polish Theatre', 49.82088, 19.04548, 22], ['Town Hall', 49.82174, 19.05065, 52], ['Church of Divine Providence', 49.82128, 19.05638, 35]],
   },

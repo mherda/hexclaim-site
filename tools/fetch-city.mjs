@@ -40,6 +40,18 @@ await overpass(`[out:json][timeout:200];(
   way["natural"="coastline"](${BB});
 );out geom;`, 'main.json');
 await sleep(5000);
+// small towns (detail: true) also get the minor ways that a big city would drown in: service roads, paths,
+// ground-level railways, streams, and the fields and meadows around the edge
+if (city.detail) {
+  await overpass(`[out:json][timeout:200];(
+  way["highway"~"^(service|track|footway|path|cycleway|steps)$"](${BB});
+  way["railway"~"^(rail|narrow_gauge)$"](${BB});
+  way["waterway"~"^(river|stream|canal|ditch|drain)$"](${BB});
+  way["landuse"~"^(meadow|farmland|orchard|allotments|cemetery|recreation_ground)$"](${BB});relation["landuse"~"^(meadow|farmland|forest|cemetery)$"](${BB});
+  way["leisure"~"^(pitch|playground|nature_reserve)$"](${BB});way["natural"~"^(scrub|grassland|heath)$"](${BB});relation["natural"="wood"](${BB});
+);out geom;`, 'detail.json');
+  await sleep(5000);
+}
 // water separately, cut to the box: rivers are long relations and only the local part is wanted
 await overpass(`[out:json][timeout:120];(way["natural"="water"](${BB});relation["natural"="water"](${BB}););out geom(${BB});`, 'water.json');
 
