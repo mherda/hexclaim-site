@@ -35,7 +35,7 @@
         {
           "type": "header",
           "key": "x-vercel-ip-city",
-          "value": "Agaete"
+          "value": "(Agaete|G(%C3%A1|á|a)ldar)"
         }
       ],
       "destination": "/where/agaete.json"
