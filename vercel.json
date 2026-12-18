@@ -88,5 +88,29 @@
       "source": "/where.json",
       "destination": "/where/unknown.json"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/whereami",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "(?<country>.*)"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "(?<region>.*)"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-city",
+          "value": "(?<town>.*)"
+        }
+      ],
+      "destination": "/where/unknown.json?country=:country&region=:region&town=:town",
+      "permanent": false
+    }
   ]
 }
