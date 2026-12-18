@@ -322,16 +322,31 @@ function patch(mat, walls = false) {
 // ---------- the city: real footprints, heights and roof shapes from OpenStreetMap ----------
 // Which city: ?city=… wins, then where the visitor is (the host answers /where.json from their IP),
 // then their time zone, then London.
-const CITY_IDS = ['london', 'berlin', 'krakow', 'laspalmas', 'agaete'];
-const BY_ZONE = { 'Europe/Berlin': 'berlin', 'Europe/Warsaw': 'krakow', 'Atlantic/Canary': 'laspalmas', 'Europe/Madrid': 'laspalmas', 'Europe/London': 'london' };
+const CITY_IDS = ['london', 'berlin', 'krakow', 'laspalmas', 'agaete', 'paris', 'rome', 'madrid', 'amsterdam', 'vienna', 'prague', 'lisbon', 'budapest'];
+const BY_ZONE = {
+  'Europe/London': 'london', 'Europe/Berlin': 'berlin', 'Europe/Warsaw': 'krakow', 'Atlantic/Canary': 'laspalmas',
+  'Europe/Paris': 'paris', 'Europe/Rome': 'rome', 'Europe/Vatican': 'rome', 'Europe/Madrid': 'madrid', 'Europe/Amsterdam': 'amsterdam',
+  'Europe/Vienna': 'vienna', 'Europe/Prague': 'prague', 'Europe/Lisbon': 'lisbon', 'Europe/Budapest': 'budapest',
+};
+// The two Canary cities share a time zone, and IP lookups for the islands wander (the same connection can be
+// placed in Gáldar one hour and on the mainland the next). So the last Canary city this device was shown is
+// remembered, and reused whenever the clock says Canaries but the IP has nothing better to say.
+const CANARY = ['agaete', 'laspalmas'];
+function recall() { try { return localStorage.getItem('hexclaim-canary'); } catch { return null; } }
+function remember(id) { if (CANARY.includes(id)) try { localStorage.setItem('hexclaim-canary', id); } catch { /* private mode */ } return id; }
 async function pickCity() {
   const asked = params.get('city');
-  if (CITY_IDS.includes(asked)) return asked;
+  if (CITY_IDS.includes(asked)) return remember(asked);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  let here = null;
   try {
     const res = await fetch('/where.json', { cache: 'no-store' });
-    if (res.ok) { const here = (await res.json()).city; if (CITY_IDS.includes(here)) return here; }
+    if (res.ok) here = (await res.json()).city;
   } catch { /* no geo answer (local preview): fall through */ }
-  return BY_ZONE[Intl.DateTimeFormat().resolvedOptions().timeZone] || 'london';
+  if (here === 'agaete') return remember(here);
+  if (zone === 'Atlantic/Canary') return CANARY.includes(recall()) ? recall() : 'laspalmas';
+  if (CITY_IDS.includes(here)) return here;
+  return BY_ZONE[zone] || 'london';
 }
 let city;
 try {
@@ -607,7 +622,7 @@ pts.forEach((p, i) => {
     const key = q * 1000 + r;
     let h = hexMap.get(key);
     if (!h) hexMap.set(key, h = { q, r, x, z, reveal: at, claim: Infinity, a: 0, g: 0, glow: 0, claimed: false, at: ((r + R) * N + q + R) * 4 });
-    if (d < CLAIM && h.claim === Infinity) h.claim = at;
+    if (d < CLAIM && h.claim === Infinity) h.claim = Math.min(at, LEN * 0.985); // the last hex still gets claimed
   }
 });
 const hexes = [...hexMap.values()];
@@ -803,7 +818,7 @@ function frame(now, dt) {
   want.lerp(v3, wHero); wantLook.lerp(tmp, wHero);
   // closing: pulled back until the whole walk fits above the last card
   if (!portrait) {
-    const ke = Math.max(spanX * 1.12 / (97.5 * camera.aspect), spanZ / 54, 0.22);
+    const ke = Math.max(spanX * 1.26 / (97.5 * camera.aspect), spanZ / 54, 0.22);
     v3.set(centroid.x, 142 * ke, centroid.z + 114 * ke); tmp.set(centroid.x, 0, centroid.z + 12 * ke + spanZ * 0.22);
   } else if (along) {
     const ke = Math.max(spanX / 128, spanZ * 1.15 / 110, 0.22);

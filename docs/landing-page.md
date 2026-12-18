@@ -4,8 +4,9 @@ The site's home page (`/index.html`). A real city sits under morning fog; as you
 follows a real route past its landmarks, the fog lifts around them and the 50 m hexes they pass
 through are claimed, as in the app.
 
-The page shows one of five cities: London (the default), Berlin, Kraków, Las Palmas or Agaete,
-chosen by where the visitor is. See "Which city a visitor gets" below.
+The page shows one of thirteen cities, chosen by where the visitor is: London (the default),
+Berlin, Kraków, Las Palmas, Agaete, Paris, Rome, Madrid, Amsterdam, Vienna, Prague, Lisbon or
+Budapest. See "Which city a visitor gets" below.
 
 - `index.html`: the page, its styles and all the 3D code. No build step.
 - `cities/<id>.json`: the map data for each city.
@@ -31,13 +32,23 @@ credit line in the bottom-left corner. It has to stay.
 The page asks, in this order:
 
 1. **`?city=` in the address**, for example `/?city=krakow`. Useful for testing and for sharing a
-   particular city. The ids are `london`, `berlin`, `krakow`, `laspalmas` and `agaete`.
+   particular city. The ids are the keys in `tools/cities.mjs`: `london`, `berlin`, `krakow`, `laspalmas`,
+   `agaete`, `paris`, `rome`, `madrid`, `amsterdam`, `vienna`, `prague`, `lisbon`, `budapest`.
 2. **`/where.json`.** This file does not exist. `vercel.json` rewrites the request to one of the
    small files in `where/`, depending on the geolocation headers Vercel adds to every request:
-   a visitor whose IP is placed in Agaete gets Agaete, anyone else in Spain gets Las Palmas,
-   Germany gets Berlin, Poland gets Kraków, the UK gets London. Everyone else gets "unknown".
+   a visitor whose IP is placed in Agaete or neighbouring Gáldar gets Agaete, the rest of the Canary Islands gets Las
+   Palmas, the rest of Spain gets Madrid, and each other country gets its city (Poland gets
+   Kraków). Everyone else gets "unknown". The first matching rule wins, so order matters.
 3. **The browser's time zone**, if step 2 gave no answer (including local preview, where
-   `/where.json` is a 404): Berlin, Warsaw, Canary and Madrid time map to their cities.
+   `/where.json` is a 404). Each city's national time zone maps to it; Canary time maps to Las
+   Palmas. Canary time also overrides any IP answer other than Agaete, because IP lookups for
+   the islands wander: the same connection can be placed in Gáldar one hour and on the mainland
+   the next. The page remembers (in the browser's local storage) the last Canary city it showed,
+   whether detected or picked with `?city=`, and shows that again whenever the clock says
+   Canaries.
+
+`/whereami` is a diagnostic: it redirects to an address that shows the country, region and town
+Vercel detected for the visitor.
 4. **London.**
 
 Only the country (or town, for Agaete) decides the city, and nothing about the visitor is stored.
@@ -79,7 +90,7 @@ What `build-city.mjs` does:
 - **Simplifies** every outline (Douglas-Peucker, 0.4 to 1 m tolerance), snaps to a quarter-metre
   grid and delta-encodes the coordinates as integers.
 
-The five cities as built:
+The cities as built:
 
 | City | Area | Buildings | Without a recorded height | Walk | File |
 | --- | --- | --- | --- | --- | --- |
@@ -88,10 +99,18 @@ The five cities as built:
 | Kraków | Barbican to the Bernatek Footbridge | 7,134 | 2,367 | 4.0 km | 0.7 MB |
 | Las Palmas | Las Canteras beach and the port | 7,768 | 7,302 | 6.2 km | 0.6 MB |
 | Agaete | The town and Puerto de las Nieves | 2,133 | 380 | 2.2 km | 0.2 MB |
+| Paris | Eiffel Tower to Notre-Dame | 17,651 | 5,576 | 5.8 km | 1.7 MB |
+| Rome | Colosseum to St Peter's | 10,011 | 7,477 | 4.8 km | 1.0 MB |
+| Madrid | Royal Palace to El Retiro | 9,140 | 4,443 | 3.9 km | 0.9 MB |
+| Amsterdam | Centraal Station to the Concertgebouw | 22,474 | 2,903 | 4.7 km | 1.6 MB |
+| Vienna | State Opera to the Votivkirche | 4,058 | 415 | 3.5 km | 0.6 MB |
+| Prague | Powder Tower to the Castle | 4,232 | 732 | 2.9 km | 0.5 MB |
+| Lisbon | Praça do Comércio to the National Pantheon | 7,214 | 4,886 | 3.2 km | 0.5 MB |
+| Budapest | St Stephen's Basilica to Matthias Church | 3,157 | 1,321 | 4.4 km | 0.4 MB |
 
 File sizes are before compression; the host serves them gzipped at roughly a quarter of that.
-Las Palmas has almost no building heights in OpenStreetMap, so nearly all of its buildings use the
-assumed 9 to 19 m range.
+Las Palmas, Rome and Lisbon have few building heights in OpenStreetMap, so most of their
+buildings use the assumed range.
 
 ## Step 2: building the city in the browser
 

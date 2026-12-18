@@ -47,9 +47,36 @@
           "type": "header",
           "key": "x-vercel-ip-country",
           "value": "ES"
+        },
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country-region",
+          "value": "CN"
         }
       ],
       "destination": "/where/laspalmas.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "ES"
+        }
+      ],
+      "destination": "/where/madrid.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "GB"
+        }
+      ],
+      "destination": "/where/london.json"
     },
     {
       "source": "/where.json",
@@ -79,10 +106,87 @@
         {
           "type": "header",
           "key": "x-vercel-ip-country",
-          "value": "GB"
+          "value": "FR"
         }
       ],
-      "destination": "/where/london.json"
+      "destination": "/where/paris.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "IT"
+        }
+      ],
+      "destination": "/where/rome.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "VA"
+        }
+      ],
+      "destination": "/where/rome.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "NL"
+        }
+      ],
+      "destination": "/where/amsterdam.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "AT"
+        }
+      ],
+      "destination": "/where/vienna.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "CZ"
+        }
+      ],
+      "destination": "/where/prague.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "PT"
+        }
+      ],
+      "destination": "/where/lisbon.json"
+    },
+    {
+      "source": "/where.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "HU"
+        }
+      ],
+      "destination": "/where/budapest.json"
     },
     {
       "source": "/where.json",
