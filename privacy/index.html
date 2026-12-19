@@ -40,12 +40,13 @@
 <body>
 <main>
 <h1>Hexclaim privacy policy</h1>
-<p class="updated">Last updated 13 December 2026</p>
+<p class="updated">Last updated 19 December 2026</p>
 
 <div class="summary">
 <ul>
   <li>Your walks, routes and claimed hexes stay on your phone and in your own iCloud or Google backup, which we can't read.</li>
   <li>Only if you sign in, for friend groups, do we store anything about you: an account id, the names you type, which hexes you claimed each week and how many hex visits you made that week, without times or routes. On Android, signing in with Google also gives us the email address and name Google shares.</li>
+  <li>If you connect Strava, your walks go straight from your phone to your own Strava account, with the area around each of your privacy zones left out. We never see them.</li>
   <li>No ads, no tracking, no analytics, and we never sell data. Crash reports carry no location and nothing that identifies you.</li>
   <li>You can delete your account, and everything we hold about you, in the app or at <a href="/delete-account">hexclaim.space/delete-account</a>.</li>
 </ul>
@@ -86,6 +87,16 @@
 </ul>
 <p>The other members of a group can see your display name, your hexes and your weekly hex visits in that group. We use this data only to run friend groups, which is the service you ask for when you join one.</p>
 
+<h2>Strava</h2>
+<p>Connecting Strava is optional, on iPhone and Android. If you connect it in Settings › Strava, Hexclaim asks Strava only for permission to upload activities to your account. It can't read your other activities, your profile or your followers.</p>
+<ul>
+  <li><strong>What's uploaded:</strong> each walk you finish after connecting, sent straight from your phone to your own Strava account as a walk or a run named "Hexclaim walk", with its route, time, distance and a short description such as "9 new hexes · 37 hexes covered". Earlier walks aren't sent, and nor are walks shorter than a minute or 50 metres.</li>
+  <li><strong>Your privacy zones are left out:</strong> before a walk is uploaded, every point inside a hidden circle around each of your privacy zones loses its position. The circle is larger than the zone and its centre is moved by a random distance of up to 200 metres, kept only on that phone, so the route doesn't show where your home is. The hidden points keep their time and distance, so Strava's totals match the walk. Strava's own charts of distance over time may still show roughly how far from a zone a walk began.</li>
+  <li><strong>Sign-in tokens:</strong> Strava gives your phone tokens that let it upload. They're kept only on that phone (in the iPhone's Keychain, or in encrypted storage on Android that isn't backed up), never in iCloud or your Google backup. To get or renew a token, your phone sends Strava's one-time code or the renewal token to our small server function at Supabase (European Union, Ireland), which adds Hexclaim's Strava app key, passes the request to Strava and returns the answer. It doesn't store or log the tokens, and it never sees your walks.</li>
+  <li><strong>Disconnecting:</strong> Settings › Strava › Disconnect deletes the tokens from your phone straight away and asks Strava to revoke Hexclaim's access. Walks already on Strava stay there until you delete them in Strava.</li>
+</ul>
+<p>Once a walk is on Strava, Strava handles it under its own <a href="https://www.strava.com/legal/privacy">privacy policy</a> and your Strava privacy settings, which decide who can see it. We don't control what Strava does with it.</p>
+
 <h2>Maps and places</h2>
 <p>To work out which area you're in, Hexclaim sends the positions where you use it, rounded to about 100 metres, to our server at Supabase (European Union, Ireland). After a reinstall it may send all of them at once. The server answers from a store of area outlines (such as boroughs and cities) that we load from OpenStreetMap's published map data. It never passes your positions on to anyone, and it doesn't keep them: the only thing it records is a count, per country, of how often it was asked about a country we haven't loaded yet, with no position, account id or time. Where our server can't answer, or can't be reached, the app asks OpenStreetMap's public map servers (Overpass and Nominatim) directly, with a rounded position. Like any web host, Supabase keeps short-lived technical logs of requests, such as IP addresses, for security and troubleshooting.</p>
 <p>To show which places are nearby, and to keep today's target out of the sea, lakes and rivers, Hexclaim sends our server at Supabase the outline of the map area around you, several kilometres across. The server answers which nearby hexes are water from the same OpenStreetMap copy, keeps nothing and never asks anyone else. To count the places of one kind in an area, for Collections, it sends that area's OpenStreetMap id and the kind of place. When you tap Nearest new one in Collections and no matching place within 3 kilometres is already saved on your phone, it sends a position rounded to about 100 metres and the kind of place you're looking for. The server answers from a copy of OpenStreetMap's places that we load from its published map data. It doesn't pass these requests on to anyone and doesn't keep them. Where our copy doesn't cover a country yet, or our server can't be reached, the app sends the same request to OpenStreetMap's public map servers (Overpass) directly. No account id or other identifier is sent with any of these. On iPhone, the map is drawn by Apple Maps, which receives requests for the part of the map on screen, including the area of a past walk when you open it. Suggested walks are picked on your iPhone, and nothing is sent to anyone to plan them. If you search for a place you'd like to walk to, for example when you first open Hexclaim, the text you type and the area around you are sent to Apple Maps to find matching places. That place is kept only on your iPhone.</p>
@@ -97,7 +108,7 @@
 <p>This website and its invite links are hosted by Vercel. Like most web hosts, Vercel keeps standard server logs, such as IP addresses, for a limited time. An invite link contains the group's invite code, which the page shows so you can type it into the app.</p>
 
 <h2>What we don't do</h2>
-<p>Hexclaim has no advertising, no third-party analytics or tracking code, and doesn't combine your data with data from other companies. We don't sell or share your data with anyone except the providers named above, who process it on our behalf.</p>
+<p>Hexclaim has no advertising, no third-party analytics or tracking code, and doesn't combine your data with data from other companies. We don't sell or share your data with anyone except the providers named above, who process it on our behalf, and Strava, only if you connect it and only to send your walks to your own account.</p>
 
 <h2>How long we keep it</h2>
 <ul>
