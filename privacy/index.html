@@ -40,11 +40,11 @@
 <body>
 <main>
 <h1>Hexclaim privacy policy</h1>
-<p class="updated">Last updated 19 December 2026</p>
+<p class="updated">Last updated 22 December 2026</p>
 
 <div class="summary">
 <ul>
-  <li>Your walks, routes and claimed hexes stay on your phone and in your own iCloud or Google backup, which we can't read.</li>
+  <li>Your walks, routes and claimed hexes stay on your phone and in your own iCloud or Google backup, which we can't read. On Android you can also keep a copy in your own Google Drive.</li>
   <li>Only if you sign in, for friend groups, do we store anything about you: an account id, the names you type, which hexes you claimed each week and how many hex visits you made that week, without times or routes. On Android, signing in with Google also gives us the email address and name Google shares.</li>
   <li>If you connect Strava, your walks go straight from your phone to your own Strava account, with the area around each of your privacy zones left out. We never see them.</li>
   <li>No ads, no tracking, no analytics, and we never sell data. Crash reports carry no location and nothing that identifies you.</li>
@@ -72,6 +72,7 @@
   <li><strong>Physical activity:</strong> used on your phone to count your steps during a walk and to tell walking apart from cycling or driving. It isn't sent anywhere.</li>
   <li><strong>Notifications:</strong> used for the walk in progress, for "Still walking?" reminders and, if you're in a friend group, to tell you when a friend has walked. They're created on your phone.</li>
   <li><strong>Google services:</strong> your position comes from Google Play services, and the map is drawn by Google Maps, which receives requests for the part of the map on screen, including the area of a past walk when you open it. Suggested walks are picked on your phone, and nothing is sent to anyone to plan them. If you search for a place you'd like to walk to, for example when you first open Hexclaim, the text you type and the area around you are sent to your phone's built-in place search (on most phones, Google's) to find matching places. That place is kept only on your phone. Google handles these under its own privacy policy.</li>
+  <li><strong>Google Drive backup:</strong> optional. If you turn it on, when you first open Hexclaim or in Journal › Settings › Google Drive, Hexclaim keeps a copy of your claimed hexes, walks, places you've found, streak, badges and privacy zones (their names, positions and sizes) in a hidden folder in your own Google Drive, so they come back after a reinstall or on a new phone. Hexclaim asks Google only for permission to use that one folder: it can't see your other Drive files, and it doesn't read your Google email address or name for this. The copy goes straight from your phone to Google, never to our server, and we have no access to it. It's updated after you finish or delete a walk, when you change a privacy zone, and about once a day. Each phone keeps its own copy, and restoring adds what's in a copy to what's on your phone without removing anything. It doesn't need a Hexclaim account. Google stores the copy under its own <a href="https://policies.google.com/privacy">privacy policy</a>.</li>
   <li><strong>Home-screen widget and share cards:</strong> the widget shows today's counts from your phone, and share cards are drawn on your phone. A card only goes to the app you pick, and never shows hexes inside your privacy zones.</li>
 </ul>
 <p>On Android you sign in with Google, and you can join the same friend groups as iPhone users.</p>
@@ -92,7 +93,7 @@
 <ul>
   <li><strong>What's uploaded:</strong> each walk you finish after connecting, sent straight from your phone to your own Strava account as a walk or a run named "Hexclaim walk", with its route, time, distance and a short description such as "9 new hexes · 37 hexes covered". Earlier walks aren't sent, and nor are walks shorter than a minute or 50 metres.</li>
   <li><strong>Your privacy zones are left out:</strong> before a walk is uploaded, every point inside a hidden circle around each of your privacy zones loses its position. The circle is larger than the zone and its centre is moved by a random distance of up to 200 metres, kept only on that phone, so the route doesn't show where your home is. The hidden points keep their time and distance, so Strava's totals match the walk. Strava's own charts of distance over time may still show roughly how far from a zone a walk began.</li>
-  <li><strong>Sign-in tokens:</strong> Strava gives your phone tokens that let it upload. They're kept only on that phone (in the iPhone's Keychain, or in encrypted storage on Android that isn't backed up), never in iCloud or your Google backup. To get or renew a token, your phone sends Strava's one-time code or the renewal token to our small server function at Supabase (European Union, Ireland), which adds Hexclaim's Strava app key, passes the request to Strava and returns the answer. It doesn't store or log the tokens, and it never sees your walks.</li>
+  <li><strong>Sign-in tokens:</strong> Strava gives your phone tokens that let it upload. They're kept only on that phone (in the iPhone's Keychain, or in encrypted storage on Android that isn't backed up), never in iCloud, your Google backup or your Google Drive copy. To get or renew a token, your phone sends Strava's one-time code or the renewal token to our small server function at Supabase (European Union, Ireland), which adds Hexclaim's Strava app key, passes the request to Strava and returns the answer. It doesn't store or log the tokens, and it never sees your walks.</li>
   <li><strong>Disconnecting:</strong> Settings › Strava › Disconnect deletes the tokens from your phone straight away and asks Strava to revoke Hexclaim's access. Walks already on Strava stay there until you delete them in Strava.</li>
 </ul>
 <p>Once a walk is on Strava, Strava handles it under its own <a href="https://www.strava.com/legal/privacy">privacy policy</a> and your Strava privacy settings, which decide who can see it. We don't control what Strava does with it.</p>
@@ -108,15 +109,16 @@
 <p>This website and its invite links are hosted by Vercel. Like most web hosts, Vercel keeps standard server logs, such as IP addresses, for a limited time. An invite link contains the group's invite code, which the page shows so you can type it into the app.</p>
 
 <h2>What we don't do</h2>
-<p>Hexclaim has no advertising, no third-party analytics or tracking code, and doesn't combine your data with data from other companies. We don't sell or share your data with anyone except the providers named above, who process it on our behalf, and Strava, only if you connect it and only to send your walks to your own account.</p>
+<p>Hexclaim has no advertising, no third-party analytics or tracking code, and doesn't combine your data with data from other companies. We don't sell or share your data with anyone except the providers named above, who process it on our behalf, Strava, only if you connect it and only to send your walks to your own account, and Google Drive, only if you turn the backup on and only to keep a copy in your own account.</p>
 
 <h2>How long we keep it</h2>
 <ul>
   <li>Group data stays until it's removed. Leaving a group, or being removed from it, deletes your hexes and hex visits in that group. Deleting a group deletes everything in it.</li>
-  <li><strong>Delete account</strong> (on iPhone in Settings › Account, on Android in Journal › Settings › Account) deletes your account and everything we hold about you on our server straight away, including the email address, name and picture link from Google sign-in. On iPhone it also signs Hexclaim out of your Apple ID, so it no longer appears under Sign in with Apple. To delete your account without the app, see <a href="/delete-account">Delete your Hexclaim account</a>.</li>
+  <li><strong>Delete account</strong> (on iPhone in Settings › Account, on Android in Journal › Settings › Account) deletes your account and everything we hold about you on our server straight away, including the email address, name and picture link from Google sign-in. On iPhone it also signs Hexclaim out of your Apple ID, so it no longer appears under Sign in with Apple. It doesn't touch the data on your phone, or a Google Drive copy, which isn't on our server. To delete your account without the app, see <a href="/delete-account">Delete your Hexclaim account</a>.</li>
   <li>Area outlines and places are public OpenStreetMap data. The per-country counts described under Maps and places have no link to anyone, so there is nothing in them to find or delete as yours.</li>
   <li>Data on your iPhone is removed when you delete the app. Your iCloud copy can be managed in your iPhone's iCloud settings.</li>
   <li>Data on your Android phone is removed when you uninstall the app. Your Google backup can be managed in your phone's backup settings or your Google account.</li>
+  <li>A Google Drive copy stays in your Google Drive until you delete it. Turning the backup off, uninstalling the app or deleting your Hexclaim account leaves it there. To delete it, use <strong>Delete copy from Google Drive</strong> in Journal › Settings › Google Drive, which removes the copy for every phone that backed up to that Google account, or in Google Drive on the web open Settings › Manage apps › Hexclaim › Delete hidden app data. Removing Hexclaim's access in your Google Account stops new backups.</li>
   <li>Crash reports are kept by Sentry for a limited time, at most 90 days, and then deleted.</li>
 </ul>
 
