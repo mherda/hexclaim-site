@@ -33,8 +33,8 @@ The page asks, in this order:
 
 1. **`?city=` in the address**, for example `/?city=krakow`. Useful for testing and for sharing a
    particular city. The ids are the keys in `tools/cities.mjs`.
-   A city picked in the switcher comes next: it is saved in the browser's local storage and
-   shown on later visits.
+   A city picked in the switcher comes next. It lasts until the tab is closed, so an old pick
+   never hides where the visitor is now.
 2. **`/where.json`.** This file does not exist. `vercel.json` rewrites the request to one of the
    small files in `where/`, depending on the geolocation headers Vercel adds to every request:
    a visitor whose IP is placed in Agaete or neighbouring Gáldar gets Agaete, the rest of the Canary Islands gets Las
@@ -53,8 +53,8 @@ The page asks, in this order:
    whether detected or picked with `?city=`, and shows that again whenever the clock says
    Canaries.
 
-`/whereami` is a diagnostic: it redirects to an address that shows the country, region and town
-Vercel detected for the visitor.
+`/whereami` is a diagnostic: it redirects to `/where.json` with the country, region and town Vercel
+detected in the address. The page shows the city those lead to.
 4. **London.**
 
 Only the country (or town, for Agaete) decides the city, and nothing about the visitor is stored.
@@ -64,7 +64,9 @@ Only the country (or town, for Agaete) decides the city, and nothing about the v
 IP location is only dependable down to the country, so the page has a switcher in the bottom-right
 corner. It lists every city, and has a "Use my location" button that asks the browser for the
 visitor's position and picks the nearest city within 150 km. The position is only compared with the
-city list in the page and is never sent anywhere. "Choose for me" clears the saved choice.
+city list in the page and is never sent anywhere. "Choose for me" clears the choice.
+
+The headline says "Your area" and never names the city, so a wrong guess does not read as a mistake.
 
 The list of cities in `index.html` (`CITY_LIST`: id, name, latitude, longitude) is generated from
 `tools/cities.mjs`.

@@ -805,7 +805,7 @@
           "value": "(?<town>.*)"
         }
       ],
-      "destination": "/where/unknown.json?country=:country&region=:region&town=:town",
+      "destination": "/where.json?country=:country&region=:region&town=:town",
       "permanent": false
     }
   ]

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hexclaim: your city is under fog</title>
+<title>Hexclaim: your area is under fog</title>
 <meta name="description" content="A fog-of-war game for real life. Walk to clear it, one hex at a time.">
 <style>
   :root {
@@ -118,7 +118,7 @@
   <section class="hero">
     <div class="panel">
       <p class="eyebrow">Hexclaim</p>
-      <h1><span id="cityName">Your city</span> is under fog.</h1>
+      <h1>Your area is under fog.</h1>
       <p>Walk to clear it, one hex at a time.</p>
       <div class="hint">Scroll to start walking<span>↓</span></div>
     </div>
@@ -379,11 +379,13 @@ const BY_ZONE = {
 // placed in Gáldar one hour and on the mainland the next). So the last Canary city this device was shown is
 // remembered, and reused whenever the clock says Canaries but the IP has nothing better to say.
 const CANARY = ['agaete', 'laspalmas'];
-// a city picked in the switcher (by hand or by location) wins on later visits
-function chosen() { try { return localStorage.getItem('hexclaim-city'); } catch { return null; } }
+// a city picked in the switcher (by hand or by location) lasts until the tab is closed, so an old pick never hides
+// where the visitor is now
+function chosen() { try { return sessionStorage.getItem('hexclaim-city'); } catch { return null; } }
 function choose(id) {
-  try { id ? localStorage.setItem('hexclaim-city', id) : localStorage.removeItem('hexclaim-city'); } catch { /* private mode */ }
-  location.href = id ? `${location.pathname}?city=${id}` : location.pathname; // the scene is built once, so reload
+  let to = location.pathname; // without ?city=, so a kept or bookmarked address does not pin the city
+  try { id ? sessionStorage.setItem('hexclaim-city', id) : sessionStorage.removeItem('hexclaim-city'); } catch { if (id) to += `?city=${id}`; }
+  location.href = to; // the scene is built once, so reload
 }
 function recall() { try { return localStorage.getItem('hexclaim-canary'); } catch { return null; } }
 function remember(id) { if (CANARY.includes(id)) try { localStorage.setItem('hexclaim-canary', id); } catch { /* private mode */ } return id; }
@@ -412,8 +414,6 @@ try {
   canvas.remove();
   throw new Error('city data unavailable');
 }
-document.getElementById('cityName').textContent = city.name;
-document.title = `Hexclaim: ${city.name} is under fog`;
 
 // the switcher
 {
