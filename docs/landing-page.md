@@ -220,12 +220,18 @@ The hex grid is the same pointy-top axial grid as the app, laid over the city in
 - **Landmark labels** are ordinary HTML elements, positioned each frame by projecting the
   landmark's 3D position to the screen. Each appears as the walk gets near it. Where two would
   overlap, the one listed first in `tools/cities.mjs` is shown.
+- **Finds and badges** pop up as a card at the top of the page, then their medal flies to a tray in
+  the top-left corner. A find is a landmark, collected at the nearest point of the walk. Badges use the
+  app's names, tiers and goals, and only appear if the walk earns them, so Long Walk (5 km) shows only
+  in cities with a long enough walk. Scrolling back up returns them. A fast scroll skips some cards and
+  puts those medals straight in the tray. The icons are drawn in the page.
 - **The text cards** are plain HTML over the canvas, faded in with an `IntersectionObserver`. They
   work even if WebGL or the data fails to load.
 
 ## Fallbacks and limits
 
-- **Reduced motion:** one still frame is drawn per scroll position; nothing animates on its own.
+- **Reduced motion:** one still frame is drawn per scroll position; nothing animates on its own. Finds
+  and badges go straight to the tray.
 - **No WebGL or no data:** the canvas is removed and the copy shows on a plain fog colour.
 - **Must be served over HTTP.** Opened straight from disk, the browser blocks the city file.
 - **Phones:** fewer fog sheets, a smaller shadow map and a lower pixel ratio. Performance on real

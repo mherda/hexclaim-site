@@ -31,6 +31,27 @@
   .label::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.35rem; border-radius: 50%; background: #f4b42a; box-shadow: 0 0 0 2px rgba(244, 180, 42, 0.3); }
   .label::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 14px; background: rgba(60, 50, 30, 0.5); }
   .label.on { opacity: 1; }
+  .label.found { background: #ffe9ae; border-color: rgba(176, 120, 0, 0.7); }
+  .label.pop::before { animation: ping 1.1s ease-out; }
+  @keyframes ping { from { box-shadow: 0 0 0 0 rgba(244, 180, 42, 0.95); } to { box-shadow: 0 0 0 22px rgba(244, 180, 42, 0); } }
+  /* finds and badges: a card pops in at the top, then its medal joins the tray in the corner */
+  .medal { --a: #ffd76a; --b: #d9920a; display: grid; place-items: center; flex: none; width: 2.7rem; height: 2.7rem;
+    color: #fff; background: linear-gradient(145deg, var(--a), var(--b)); clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); }
+  .medal svg { width: 56%; height: 56%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .medal.bronze { --a: #e0a070; --b: #a4592a; } .medal.silver { --a: #c3ccd8; --b: #768397; } .medal.find { --a: #5fd68a; --b: #1f9a50; }
+  .toast { position: fixed; left: 50%; top: 18px; z-index: 3; display: flex; align-items: center; gap: 0.8rem; box-sizing: border-box;
+    max-width: calc(100vw - 24px); padding: 0.55rem 1.3rem 0.55rem 0.65rem; border-radius: 999px; pointer-events: none; white-space: nowrap;
+    background: rgba(255, 253, 247, 0.96); border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(20, 24, 34, 0.24); transform: translateX(-50%); }
+  .toast small { display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #8a5e00; line-height: 1.35; }
+  .toast b { display: block; font-size: 1.02rem; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
+  .toast .txt { min-width: 0; }
+  .toast .chip { position: absolute; left: 2rem; top: 50%; width: 9px; height: 10px; margin: -5px; background: #f4b42a;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+  .tray { position: fixed; left: 16px; top: 16px; z-index: 2; display: flex; align-items: center; pointer-events: none; transition: opacity 0.6s ease; }
+  .tray.off { opacity: 0; }
+  .tray .medal { width: 2.1rem; height: 2.1rem; margin-right: 0.15rem; }
+  .tray .finds { display: flex; align-items: center; gap: 0.2rem; margin-right: 0.35rem; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tray [hidden] { display: none; }
   .credit { position: fixed; left: 10px; bottom: 8px; z-index: 2; font-size: 0.65rem; color: rgba(40, 44, 54, 0.75); }
   .credit a { color: inherit; }
 
@@ -102,6 +123,10 @@
     section, section:nth-of-type(even) { justify-content: center; padding: 10vh 1.1rem; }
     section:not(.hero):not(.cta) { align-items: flex-end; }
     .panel { padding: 1.3rem 1.4rem; }
+    .toast { top: 78px; }
+    .tray { left: 10px; flex-wrap: wrap; max-width: calc(100vw - 242px); } /* clear of the hex counter */
+    .tray .medal { width: 1.45rem; height: 1.45rem; margin-right: 0; }
+    .tray .finds { margin-right: 0.2rem; }
   }
   @media (prefers-reduced-motion: reduce) {
     .panel { transition: none; transform: none; }
@@ -193,6 +218,7 @@
 </details>
 <div class="hud" id="hud" hidden aria-hidden="true"><b id="count">0</b><span id="km">hexes claimed</span></div>
 
+<div class="tray off" id="tray" aria-hidden="true"></div>
 <!-- Copy reveals work even if WebGL or the module never loads. -->
 <script>
   const io = new IntersectionObserver(entries => {
@@ -750,8 +776,105 @@ const finds = city.landmarks.map(l => {
   const pos = new THREE.Vector3(l.x * U, l.h * U + 0.5 * ZOOM, l.z * U);
   let best = Infinity, at = 0;
   pts.forEach((p, i) => { const d = Math.hypot(p.x - pos.x, p.z - pos.z); if (d < best) { best = d; at = i / SAMPLES * LEN; } });
-  return { el, pos, at: Math.max(0.5, at - 7 * ZOOM) };
+  return { el, pos, at: Math.max(0.5, at - 7 * ZOOM), reach: clamp(at, 0.5, LEN - 0.5) }; // short of the end, which the easing never quite reaches
 });
+
+// ---------- finds and badges: earned along the walk, given back when you scroll up ----------
+// Badge names, tiers and goals are the app's own (Achievements.swift). Only ones this walk really earns appear.
+const ICON = {
+  find: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>',
+  foot: '<path d="M8 13c-2 0-3-2.5-3-5s1-4 2.5-4S10 6 10 8.5 9.5 13 8 13zM6 16h3v1.5a1.5 1.5 0 0 1-3 0zM16 17c-1.5 0-2-2-2-4.5S15 8 16.5 8 19 9.5 19 12s-1 5-3 5zM15 20h3"/>',
+  sun: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v5M9.5 6.5 12 4l2.5 2.5M4.5 11.5 6 13M19.5 11.5 18 13"/>',
+  flame: '<path d="M12 3c1 4 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2.5 1.5-4 2.5-5 .3 1.5 1 2.3 2 2.5C11.5 9 10.5 6 12 3z"/>',
+  house: '<path d="M4 11.5 12 5l8 6.5M6.5 10v9h11v-9M10.5 19v-5h3v5"/>',
+  road: '<path d="M8 4 4 20M16 4l4 16M12 5v2.5M12 11v2.5M12 17v2.5"/>',
+};
+const prizes = [
+  { kind: 'Badge', name: 'First Footprint', tier: 'bronze', icon: 'foot', hexes: 1 },
+  { kind: 'Badge', name: 'Early Bird', tier: 'bronze', icon: 'sun', hexes: 5 }, // the page opens at dawn
+  { kind: 'Badge', name: 'On a Roll', tier: 'bronze', icon: 'flame', hexes: 10 },
+  { kind: 'Badge', name: 'Trailblazer', tier: 'silver', icon: 'flame', hexes: 25 },
+  { kind: 'Badge', name: 'Neighbour', tier: 'bronze', icon: 'house', hexes: 50 },
+  { kind: 'Badge', name: 'Long Walk', tier: 'silver', icon: 'road', metres: 5000 },
+  ...finds.map((f, i) => ({ kind: 'New find', name: city.landmarks[i].name, tier: 'find', icon: 'find', reach: f.reach, label: f.el })),
+];
+const trayEl = document.getElementById('tray');
+const medal = (tier, icon) => {
+  const el = document.createElement('span');
+  el.className = `medal ${tier}`; el.innerHTML = `<svg viewBox="0 0 24 24">${ICON[icon]}</svg>`;
+  return el;
+};
+const findsEl = document.createElement('span'), findsN = document.createElement('span');
+findsEl.className = 'finds'; findsEl.hidden = true;
+findsEl.append(medal('find', 'find'), findsN);
+trayEl.append(findsEl);
+for (const z of prizes) if (!z.label) { z.slot = medal(z.tier, z.icon); z.slot.hidden = true; trayEl.append(z.slot); }
+
+const queue = [];
+let toasting = null;
+function inTray() { // a prize still on its way (queued or on screen) is not in the tray yet
+  let n = 0;
+  for (const z of prizes) {
+    const there = z.got && z !== toasting && !queue.includes(z);
+    if (z.slot) z.slot.hidden = !there; else if (there) n++;
+  }
+  findsN.textContent = n; findsEl.hidden = !n;
+}
+async function nextToast() {
+  if (toasting || !queue.length) return;
+  const z = toasting = queue.shift();
+  const el = document.createElement('div'), txt = document.createElement('div');
+  const kind = document.createElement('small'), name = document.createElement('b'), m = medal(z.tier, z.icon);
+  el.className = 'toast'; el.setAttribute('aria-hidden', 'true'); txt.className = 'txt';
+  kind.textContent = z.kind; name.textContent = z.name;
+  txt.append(kind, name); el.append(m, txt); document.body.append(el);
+  try {
+    el.animate([{ opacity: 0, transform: 'translate(-50%, -34px) scale(0.7)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }],
+      { duration: 520, easing: 'cubic-bezier(.2,1.5,.4,1)' });
+    m.animate([{ transform: 'rotateY(-180deg) scale(0.4)' }, { transform: 'rotateY(0) scale(1.18)', offset: 0.7 }, { transform: 'none' }], { duration: 760, easing: 'ease-out' });
+    for (let i = 0; i < 9; i++) { // a burst of little hexes
+      const c = document.createElement('i'), a = i / 9 * Math.PI * 2, d = 38 + (i % 3) * 14;
+      c.className = 'chip'; el.prepend(c);
+      c.animate([{ opacity: 1, transform: 'scale(0.4)' }, { opacity: 0, transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) rotate(160deg)` }],
+        { duration: 900, delay: 180, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' });
+    }
+    await new Promise(done => setTimeout(done, queue.length ? 800 : 1900));
+    const a = m.getBoundingClientRect(), b = trayEl.getBoundingClientRect();
+    const gone = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, fill: 'forwards' });
+    if (z.got) { // the medal flies to the tray
+      const fly = medal(z.tier, z.icon);
+      fly.style.cssText = `position:fixed;z-index:3;margin:0;pointer-events:none;left:${a.left}px;top:${a.top}px`;
+      document.body.append(fly); m.style.visibility = 'hidden';
+      const end = z.slot ? b.right : b.left;
+      await fly.animate([{ transform: 'none' }, { transform: `translate(${end - a.left}px, ${b.top - a.top}px) scale(0.7)` }],
+        { duration: 480, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }).finished.catch(() => {});
+      fly.remove();
+    } else await gone.finished.catch(() => {});
+  } finally {
+    el.remove(); toasting = null; inTray();
+    const to = z.slot || findsEl;
+    if (z.got) to.animate([{ transform: 'scale(1.45)' }, { transform: 'none' }], { duration: 360, easing: 'ease-out' });
+    nextToast();
+  }
+}
+function award(claimed, quiet) {
+  let changed = false;
+  for (const z of prizes) {
+    const got = z.hexes ? claimed >= z.hexes : z.metres ? walked / U >= z.metres : walked >= z.reach;
+    if (got === !!z.got) continue;
+    z.got = got; changed = true;
+    if (z.label) { z.label.classList.toggle('found', got); z.label.classList.toggle('pop', got && !quiet); }
+    if (got && !quiet) queue.push(z);
+    else if (!got && queue.includes(z)) queue.splice(queue.indexOf(z), 1);
+  }
+  if (!changed) return;
+  while (queue.length > 3) { // a fast scroll: keep up by sending finds, then the oldest, straight to the tray
+    const i = queue.findIndex(z => z.label);
+    queue.splice(Math.max(i, 0), 1);
+  }
+  inTray();
+  nextToast();
+}
 
 // ---------- fog: stacked sheets of drifting noise, eaten away where hexes are cleared ----------
 const NOISE = 256;
@@ -876,6 +999,8 @@ function frame(now, dt) {
   const km = (walked / U / 1000).toFixed(1) + ' km walked';
   if (km !== lastKm) { kmEl.textContent = 'hexes claimed · ' + km; lastKm = km; }
   hud.hidden = p < WALK_FROM * 0.6;
+  trayEl.classList.toggle('off', hud.hidden);
+  award(claimed, snap);
 
   // the morning gets on as you walk
   const day = smooth(0.05, 0.9, p);
