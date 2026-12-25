@@ -40,12 +40,12 @@
 <body>
 <main>
 <h1>Hexclaim privacy policy</h1>
-<p class="updated">Last updated 24 December 2026</p>
+<p class="updated">Last updated 25 December 2026</p>
 
 <div class="summary">
 <ul>
   <li>Your walks, routes and claimed hexes stay on your phone and in your own iCloud or Google backup, which we can't read. On Android you can also keep a copy in your own Google Drive.</li>
-  <li>Only if you sign in, for friend groups, do we store anything about you: an account id, the names you type, which hexes you claimed each week and how many hex visits you made that week, without times or routes. On Android, signing in with Google also gives us the email address and name Google shares.</li>
+  <li>Only if you sign in, for friend groups, do we store anything about you: an account id, the names you type, which hexes you claimed each week, how many hex visits you made that week and how many of the hexes were new to you, without times or routes. On Android, signing in with Google also gives us the email address and name Google shares.</li>
   <li>If you connect Strava, your walks go straight from your phone to your own Strava account, with the area around each of your privacy zones left out. We never see them.</li>
   <li>No ads, no tracking, no analytics, and we never sell data. Crash reports carry no location and nothing that identifies you.</li>
   <li>You can delete your account, and everything we hold about you, in the app or at <a href="/delete-account">hexclaim.space/delete-account</a>.</li>
@@ -84,9 +84,10 @@
   <li><strong>The names you type:</strong> your display name in a group, group names and co-op goals.</li>
   <li><strong>Your hexes for each week:</strong> the IDs of the map hexes (each about 50 metres across) that you claimed that week. Hexes inside your privacy zones are never sent. We don't store times, routes, walks or your current location.</li>
   <li><strong>Your hex visits for each week:</strong> one number per week, how many times your walks that week went into a hex, repeats included. It's sent only for a week in which you've shared hexes with the group, and it carries no places or times.</li>
+  <li><strong>Your new hexes for each week:</strong> one number per week, how many of the hexes you shared that week you had never claimed before. It doesn't say which ones, hexes inside your privacy zones aren't counted, and it carries no places or times.</li>
   <li><strong>A push token</strong>, while you're in a group (on Android, only while notifications are allowed for Hexclaim): it lets Hexclaim be woken when a friend has walked, so it can fetch the update and tell you. On iPhone this goes through Apple's push notification service, and on Android through Google's Firebase Cloud Messaging. The push itself carries only the group's id (and, on iPhone, a general line of text), never names or hexes. The token is deleted when you leave your last group, sign out or delete your account.</li>
 </ul>
-<p>The other members of a group can see your display name, your hexes and your weekly hex visits in that group. We use this data only to run friend groups, which is the service you ask for when you join one.</p>
+<p>The other members of a group can see your display name, your hexes and your weekly hex visit and new hex counts in that group. We use this data only to run friend groups, which is the service you ask for when you join one.</p>
 
 <h2>Strava</h2>
 <p>Connecting Strava is optional, on iPhone and Android. If you connect it in Settings › Strava, Hexclaim asks Strava only for permission to upload activities to your account. It can't read your other activities, your profile or your followers.</p>
@@ -113,7 +114,7 @@
 
 <h2>How long we keep it</h2>
 <ul>
-  <li>Group data stays until it's removed. Leaving a group, or being removed from it, deletes your hexes and hex visits in that group. Deleting a group deletes everything in it.</li>
+  <li>Group data stays until it's removed. Leaving a group, or being removed from it, deletes your hexes and weekly counts in that group. Deleting a group deletes everything in it.</li>
   <li><strong>Delete account</strong> (on iPhone in Settings › Account, on Android in Journal › Settings › Account) deletes your account and everything we hold about you on our server straight away, including the email address, name and picture link from Google sign-in. On iPhone it also signs Hexclaim out of your Apple ID, so it no longer appears under Sign in with Apple. It doesn't touch the data on your phone, or a Google Drive copy, which isn't on our server. To delete your account without the app, see <a href="/delete-account">Delete your Hexclaim account</a>.</li>
   <li>Area outlines and places are public OpenStreetMap data. The per-country counts described under Maps and places have no link to anyone, so there is nothing in them to find or delete as yours.</li>
   <li>Data on your iPhone is removed when you delete the app. Your iCloud copy can be managed in your iPhone's iCloud settings.</li>
